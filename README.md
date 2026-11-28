@@ -144,4 +144,6 @@ All run the built page in a headless, muted browser that never takes the mouse (
 
 ## Licence
 
-Code MIT (`LICENSE`). What everything is and where it came from: `LICENCE-NOTES.md`. Credits: `public/CREDITS.md`.
+The game is under the Patch licence (`LICENSE`): anyone may play, read and remix it on Patch, with credit, and nobody
+may take it or a remix of it off Patch without leave. Versions up to 2.2.1 were published under MIT. Work by others
+inside it keeps its own licence. What everything is and where it came from: `LICENCE-NOTES.md`. Credits: `public/CREDITS.md`.
