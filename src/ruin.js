@@ -388,8 +388,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   // 2,600 and gave them all back in one frame, packed together: the physics took 33 ms a frame over that, and 200 at
   // worst. With the hamlet alone it was about a thousand, and 11 ms. So it takes the nearest thousand and no more,
   // and gives them back a hundred and fifty a frame, the outermost first, so that they are never all in one place.
-  const HOLD = 1000, OUT = 150, outgoing = [];
-  let holeAt = null, holeFar = Infinity;
+  const HOLD = 1000, OUT = 150, outgoing = [], moonWant = new Set();
+  let holeAt = null, holeFar = Infinity, moonFar = null;
   const holding = () => { let n = 0; for (let k = 0; k < cap.length; k++) if (cap[k]) n++; return n; };
   // (asleep: nothing has moved for a while, so the physics is not stepped. `wake()` at anything that could move a piece.)
   let quiet = 0, asleep = false, stir = 0;
@@ -667,7 +667,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
      */
     reset() {
       wake();
-      outgoing.length = 0; holeAt = null; holeFar = Infinity; hung.length = 0;
+      outgoing.length = 0; holeAt = null; holeFar = Infinity; moonFar = null; moonWant.clear(); hung.length = 0;
       easing = 0; mendIn = 0; world.gravity = [0, 0, -GRAVITY];
       for (const g of groves) api.memory.setTree(g.n, trees0[g.n], true);
       pos.set(pos0); rot.set(rot0);
@@ -1131,6 +1131,106 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       }
       return { welds, pieces, trees };
     },
+    /**
+     * Gather (gather.js): a ball is being made in the sky at c, of radius R, turned by `turn` ([axis x, y, z, angle],
+     * the meadow's measures). Whatever stands within `reach` of the ground under it (g) is taken, a share of it each
+     * second (`rate`), the nearest sooner: torn from its welds, lifted out of the physics and carried by hand,
+     * slowly at first and then faster and faster, up and over to a place of its own on the ball, where it stays and
+     * turns with it. `hurry`: what is on its way arrives at once (the ball is about to fall). Says how many it has.
+     */
+    moon(c, R, turn, g, reach, rate, dt, hurry = false, loose = 1, inner = 0, most = HOLD) {
+      wake();
+      // (`hurry`: true, what is on its way arrives at once; or how many times faster it comes. `loose`: R is the ball packed tight, and it is drawn so many times looser than that, outward from `inner`)
+      const haste = hurry === true ? 6 : hurry || 1;
+      const pc = toPhys(c), pg = toPhys(g), Qm = spinOf([turn[0], -turn[2], turn[1]], turn[3]), Qi = conj(Qm);
+      if (moonFar === null) {
+        const all = [];
+        for (let k = 0; k < ids.length; k++) if (s.bodies[ids[k]] && !(partOfK[k] && !logK[k])) all.push(Math.hypot(pos[k * 3] - pg[0], pos[k * 3 + 1] - pg[1], pos[k * 3 + 2] - pg[2]));
+        all.sort((a, b) => a - b);
+        moonFar = all.length > HOLD ? all[HOLD - 1] + 0.5 : Infinity;
+      }
+      reach = Math.min(reach, moonFar);
+      // where one that was taken is now: on its way, or in its place
+      const fly = (o, at0) => {
+        if (!o.docked) { o.e = Math.min(1, o.e + (dt / o.T) * haste); if (o.e >= 1) { o.docked = true; o.rad = Math.max(0.5, R - o.sink); } }
+        const ur = rotate(Qm, o.u), rad = inner + ((o.docked ? o.rad : Math.max(0.5, R - o.sink)) - inner) * loose;
+        const C = [pc[0] + ur[0] * rad, pc[1] + ur[1] * rad, pc[2] + ur[2] * rad];
+        if (o.docked) return C;
+        // (it falls to the ball as a thing falls: slowly, then faster and faster, and at the last it is whipped in)
+        const k = o.e ** 4.2, a = (1 - k) ** 2, b = 2 * k * (1 - k), cc = k * k, lift = Math.max(3, (pc[2] - at0[2]) * 0.42);
+        return [a * at0[0] + b * (at0[0] + o.side[0] * lift) + cc * C[0], a * at0[1] + b * (at0[1] + o.side[1] * lift) + cc * C[1], a * at0[2] + b * (at0[2] + lift) + cc * C[2]];
+      };
+      // (its place: mostly on the side it comes from, which is underneath; the ball's turning brings the rest round)
+      const place = (at) => { const v = [at[0] - pc[0] + (Math.random() - 0.5) * 60, at[1] - pc[1] + (Math.random() - 0.5) * 60, at[2] - pc[2] + (Math.random() - 0.35) * 60], l = Math.hypot(...v) || 1; return rotate(Qi, v.map((x) => x / l)); };
+      // a tree is pulled out of the ground whole and goes up whole, losing its leaves as it goes, and stands out of the ball
+      for (const gr of groves) {
+        let o = gr.move;
+        if (gr.state !== 'held') {
+          if (rate <= 0 || gr.state === 'logs' || (gr.state === 'fall' && !o.hit)) continue;
+          const cg = middle(gr), d = Math.hypot(cg[0] - pg[0], cg[1] - pg[1], cg[2] - pg[2]);
+          if (d > reach || Math.random() > dt * rate * 0.45 * (1 - d / reach) ** 2) continue;
+          o = Object.assign(seize(gr, 'moon'), { e: 0, T: 3.4 + 1.6 * Math.random(), u: place(cg), sink: -gr.H * 0.22, side: [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5], docked: false, rad: 0 });
+        }
+        if (o.kind !== 'moon') continue;
+        if (!o.docked) o.t += dt;
+        carry(gr, fly(o, o.c0), dt);
+        gr.stripTo = Math.min(0.85, gr.stripTo + dt * 0.22);
+        // (as it comes near the ball it is broken up: its boughs go in leaves and splinters, its trunk in lengths, and those are snatched in at once, as the stones are)
+        if (o.e > 0.8 || o.docked) {
+          const ks = gr.parts.filter((p) => p.k >= 0).map((p) => p.k);
+          toLogs(gr, (at) => { const h = [pc[0] - at[0], pc[1] - at[1], pc[2] - at[2]], l = Math.hypot(...h) || 1; return h.map((v) => (v / l) * 8); });
+          for (const k of ks) moonWant.add(k);
+        }
+      }
+      // (`most`: no more than so many are carried at once)
+      let room = Math.min(HOLD, most) - holding(), have = 0;
+      for (let k = 0; k < ids.length; k++) {
+        const body = s.bodies[ids[k]];
+        if (!body || (partOfK[k] && !logK[k])) continue;
+        let own = cap[k];
+        if (!own) {
+          // (what a tree was broken into is taken whatever else is true)
+          const want = moonWant.has(k);
+          if (!want && (room <= 0 || rate <= 0)) continue;
+          const d = Math.hypot(pos[k * 3] - pg[0], pos[k * 3 + 1] - pg[1], pos[k * 3 + 2] - pg[2]);
+          if (!want && (d > reach || Math.random() > dt * rate * (1 - d / reach) ** 2)) continue;
+          if (want) moonWant.delete(k);
+          room--;
+          letGo(comps[compOf[k]]);
+          s.release(ids[k]);
+          const ax = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], l = Math.hypot(...ax) || 1, at = [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]], sz = s.pieces[ids[k]].size;
+          own = cap[k] = { moon: true, t: 0, e: 0, T: want ? 0.5 + 0.4 * Math.random() : 1.5 + 1.3 * Math.random(), from: at, q0: [rot[k * 4], rot[k * 4 + 1], rot[k * 4 + 2], rot[k * 4 + 3]], p: [...at], q: [rot[k * 4], rot[k * 4 + 1], rot[k * 4 + 2], rot[k * 4 + 3]], v: [0, 0, 0],
+            u: place(at), sink: 0.1 + 0.45 * Math.random() * Math.max(sz[0], sz[1], sz[2]), side: [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5], ax: ax.map((v) => v / l), spin: 1.2 + 3 * Math.random(), docked: false, rad: 0, ql: null };
+          // (parked where it meets nothing)
+          body.setFixed(true); body.set({ position: [400 + k * 3, 400, -200], velocity: [0, 0, 0], angularVelocity: [0, 0, 0] });
+        }
+        if (!own.moon) continue;
+        have++;
+        const was = own.p, at = fly(own, own.from);
+        if (dt > 0) own.v = [(at[0] - was[0]) / dt, (at[1] - was[1]) / dt, (at[2] - was[2]) / dt];
+        own.p = at;
+        if (own.docked) { own.ql ??= qmul(Qi, own.q); own.q = qmul(Qm, own.ql); }
+        else { own.t += dt; own.q = qmul(spinOf(own.ax, own.spin * own.t * Math.min(1, own.e * 4)), own.q0); }
+      }
+      return have;
+    },
+    /** The ball has struck the ground at c (or is let go, `speed` nothing): what it was made of is given back to the physics, going out from c, and its trees come out of it as logs. */
+    moonBurst(c, speed) {
+      wake(); moonFar = null;
+      const pc = toPhys(c);
+      if (speed > 0) rouse(pc[0], pc[1], null, 30);
+      const velOf = (at) => { let h = [at[0] - pc[0], at[1] - pc[1], at[2] - pc[2]]; const l = Math.hypot(...h) || 1, sp = speed * (0.35 + 0.9 * Math.random()); h = h.map((v) => v / l); return [h[0] * sp, h[1] * sp, Math.abs(h[2]) * sp * 0.6 + sp * 0.35]; };
+      for (const gr of groves) if (gr.state === 'held' && gr.move.kind === 'moon') toLogs(gr, velOf);
+      // (a thousand stones packed into a ball and half of it under the ground: given back so, the physics took 200 ms
+      // over a frame pushing them apart. Each is put above the ground it is over, and a little further out, first)
+      for (let k = 0; k < ids.length; k++) {
+        const own = cap[k];
+        if (!own?.moon) continue;
+        if (speed > 0) { const hx = own.p[0] - pc[0], hy = own.p[1] - pc[1], f = 1.25 + 0.5 * Math.random(); own.p = [pc[0] + hx * f, pc[1] + hy * f, own.p[2]]; own.p[2] = Math.max(own.p[2], meadow.ground(own.p[0], -own.p[1]) + 0.5 + 3 * Math.random()); }
+        outgoing.push({ k, d: Math.hypot(own.p[0] - pc[0], own.p[1] - pc[1], own.p[2] - pc[2]), vel: velOf(own.p) });
+      }
+      outgoing.sort((a, b) => a.d - b.d);
+    },
     fling(c, speed) {
       wake();
       const pc = toPhys(c);
@@ -1160,6 +1260,43 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       wake();
       rouse(x, -z, null, wide + 3);
       for (const g of groves) if (g.state === 'stand' && power >= (g.tree.kind === 'pine' ? 0.5 : 0.8) && Math.hypot(g.x0 - x, g.z0 - z) < wide * 0.7 + 1) fall(g, dx, -dz);
+    },
+    /**
+     * Gather's landing: a wall of air goes out from p over the ground and breaks what it meets. Where its front has
+     * just passed (between `from` and `to` metres of p): trees are torn up and thrown as logs, or further off thrown
+     * down; what is built is torn from its welds (all of it near; further off only what stands high, so that a far
+     * tower loses its top and keeps its foot) and thrown outward with what lies loose, so fast (m/s) at p and less
+     * further off; nothing past `far`.
+     */
+    wave(p, from, to, far, speed, hold = 0.32) {
+      const cx = p.x - ox, cy = -(p.z - oz);
+      let n = 0;
+      for (const g of groves) {
+        if (g.state === 'logs' || g.state === 'held') continue;
+        const dx = g.x0 - p.x, dz = g.z0 - p.z, d = Math.hypot(dx, dz);
+        if (d < from || d >= to || d > far) continue;
+        const f = 1 - d / far;
+        if (f > 0.5) toLogs(g, (at) => { const ex = at[0] - cx, ey = at[1] - cy, l = Math.hypot(ex, ey) || 1, sp = speed * f * (0.5 + 0.8 * Math.random()); return [(ex / l) * sp, (ey / l) * sp, 3 + 8 * Math.random()]; });
+        else if (g.state === 'stand') fall(g, dx / (d || 1), -dz / (d || 1));
+        n++;
+      }
+      for (let k = 0; k < ids.length; k++) {
+        const body = s.bodies[ids[k]];
+        if (!body || cap[k] || (partOfK[k] && !logK[k])) continue;
+        const dx = pos[k * 3] - cx, dy = pos[k * 3 + 1] - cy, d = Math.hypot(dx, dy);
+        if (d < from || d >= to || d > far) continue;
+        const f = 1 - d / far, welded = s.weldsOf[ids[k]].some((i) => s.joints[i]);
+        // (`hold`: how near, as a share of `far` taken from one, everything is torn down whatever its height)
+        if (welded && f < hold && pos[k * 3 + 2] - meadow.ground(pos[k * 3], -pos[k * 3 + 1]) < 1 + 16 * (hold - f)) continue;
+        letGo(comps[compOf[k]]);
+        if (welded) s.release(ids[k]);
+        const m = s.mass[ids[k]], v = speed * Math.pow(f, 0.8) * (0.55 + 0.6 * Math.random()) * (s.pieces[ids[k]].mat === 'earth' ? 0.07 : 1), l = d || 1;
+        body.applyImpulse([(dx / l) * v * m, (dy / l) * v * m, (0.22 + 0.36 * Math.random()) * v * m]);
+        body.applyAngularImpulse([(Math.random() - 0.5) * m * 2 * f, (Math.random() - 0.5) * m * 2 * f, (Math.random() - 0.5) * m * 2 * f]);
+        n++;
+      }
+      if (n) wake();
+      return n;
     },
     /** A blast goes off at p: every tree standing within r of it is thrown down, away from it. (Nothing else is touched.) */
     flatten(p, r) {

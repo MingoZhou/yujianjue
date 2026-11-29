@@ -42,6 +42,12 @@ const EMBLEMS = {
   ],
   // a cut across the disc: one thin line, tapering to points, and the disc moved a little along it
   cleave: [{ d: 'M-10.4 7.4 L10.4 -7.4', thin: true }, { d: 'M-8.6 5.2 Q0 0.6 8.6 -5.8 Q0 -0.6 -8.6 5.2 Z', fill: true }],
+  // a ball in the sky, and what is going up to it
+  gather: [
+    { d: 'M0 -9.4 A5.4 5.4 0 1 1 0 1.4 A5.4 5.4 0 1 1 0 -9.4 Z', dark: true },
+    { d: 'M-6.4 9.4 L-4.6 6.8 M-1.2 9.6 L-0.6 5.2 M4.2 9.4 L3.2 6.4 M7.8 8.6 L6 5.6', thin: true },
+    { d: 'M-3.2 4.2 h1.8 v1.6 h-1.8 Z M1.6 3 h1.5 v1.4 h-1.5 Z', fill: true },
+  ],
   // a funnel: bands of it, narrowing and leaning as they go down
   tornado: [{ d: 'M-9 -8 Q0 -5.4 9 -8 M-7 -4.2 Q0.4 -1.8 7.4 -4.4 M-4.6 -0.4 Q0.8 1.6 5.6 -0.6 M-2.4 3.4 Q1 5 4 3.2 M-0.4 7 Q1.2 8.2 2.6 7' }],
 };

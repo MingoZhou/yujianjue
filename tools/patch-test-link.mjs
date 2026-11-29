@@ -1,6 +1,6 @@
-// Puts the built game (dist/) on Patch as a version that is uploaded and checked but not released, and prints its
-// test link: the play page for that version, with sign-in, rooms and direct links, for whoever is given the link.
-// It stops there: nothing is tested on this PC, nothing is submitted, and players of the game never get it.
+// Puts the built game (dist/) on Patch and RELEASES it: Patch's publish goes from upload, through its check of the
+// files, to live for every player, in one flow. (It once stopped at a test link, and is still named for that.) Run it
+// only when the version is meant to go out.
 //   node tools/patch-test-link.mjs <owner/slug> [--version x.y.z to carry on one already uploaded] [--with more.json]
 // --with: a JSON file of what else the release is made with (recipe, changelog, version, commit, tag).
 // It talks to Patch through `pch mcp` (Patch's own tools, signed in as pch is), so no key is read or shown here.

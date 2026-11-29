@@ -317,25 +317,32 @@ export async function createWorld({ air, scene, say, turn }) {
   await turn();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') } },
+    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') }, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0.023) }, uBlow: { value: new THREE.Vector4(0, 1, 0, 0) }, uBlowK: { value: 0 } },
     vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
+      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec4 uEclipse; uniform vec4 uBlow; uniform float uBlowK; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
       // how much cloud there is one way: heaped clouds with level bottoms, bigger and closer together toward the horizon
       float cloud(vec3 d) {
         vec2 p = d.xz / (d.y + 0.2) * 1.35 + vec2(uNow * 0.006, 0.0);
-        float m = fbm(p * 0.9 + 3.0) + 0.22 * fbm(p * 3.3);
+        float m = fbm(p * 0.9 + 3.0) + 0.22 * fbm(p * 3.3), ds = dot(d, uSun);
+        // (none stands before the sun; and for Gather they draw right back from it)
+        // (the gap they leave is no circle: its edge wanders, as theirs do)
+        // (worked out only near the sun: the rest of the sky is as cheap as it was)
+        if (ds > 0.7) { float gap = ds + 0.07 * (n2(p * 1.7 + 11.0) - 0.5) + 0.035 * (n2(p * 4.3 + 5.0) - 0.5); m -= 0.42 * max(smoothstep(0.9, 0.99, gap), uEclipse.x * smoothstep(0.7, 0.95, ds)); }
+        // (Gather's landing: they are blown away in a ring that goes out across the sky from over the place)
+        if (uBlowK > 0.0) m -= 0.55 * uBlowK * (1.0 - smoothstep(uBlow.w - 0.16, uBlow.w, acos(clamp(dot(d, uBlow.xyz), -1.0, 1.0))));
         return smoothstep(0.6, 0.76, m) * smoothstep(0.0, 0.07, d.y);
       }
       void main() {
         vec3 d = normalize(vDir);
         float up = clamp(d.y, 0.0, 1.0), toSun = max(dot(d, uSun), 0.0);
         vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
-        col = mix(col, vec3(1.0, 0.93, 0.8), pow(toSun, 6.0) * 0.5);
-        col += vec3(1.0, 0.9, 0.7) * (pow(toSun, 900.0) * 30.0 + pow(toSun, 60.0) * 0.5);
+        // (the sun, and its glare: none of it when something stands before it)
+        col = mix(col, vec3(1.0, 0.93, 0.8), pow(toSun, 6.0) * 0.5 * (1.0 - uEclipse.y));
+        col += vec3(1.0, 0.9, 0.7) * (pow(toSun, 900.0) * 30.0 + pow(toSun, 60.0) * 0.5) * (1.0 - uEclipse.y);
         // clouds, painted in three tones: lit where they face the sun, rose in their bodies, blue underneath
         float c = cloud(d);
         if (c > 0.0) {
@@ -346,6 +353,22 @@ export async function createWorld({ air, scene, say, turn }) {
           cc = mix(cc, uCloud, smoothstep(0.5, 0.85, light));
           cc = mix(cc, uCloudShade * 0.9, under * 0.5);
           col = mix(col, cc, c * 0.96);
+        }
+        if (uEclipse.y > 0.0 || uEclipse.z > 0.0) {
+          // (Gather: something stands before the sun. The day goes out of the sky: deep blue overhead, and an ember of
+          // light left along the whole horizon. What light gets round the thing is a thin hot ring at its edge and a
+          // crown standing out from it in streamers; and as the spell grows, gold, in long rays)
+          vec3 sx = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), sy = cross(sx, uSun);
+          float ang = atan(dot(d, sy), dot(d, sx)), ts = max(dot(d, uSun), 0.0);
+          float rays = 0.5 + 0.5 * sin(ang * 7.0 + 1.7 * sin(ang * 3.0 + uNow * 0.11)) * sin(ang * 19.0 - uNow * 0.07);
+          float lum = dot(col, vec3(0.3, 0.5, 0.2));
+          vec3 dusk = mix(vec3(0.56, 0.31, 0.15), vec3(0.035, 0.055, 0.14), smoothstep(-0.02, 0.4, d.y + 0.05 * (rays - 0.5)));
+          col = mix(col, dusk * (0.3 + 1.0 * lum), uEclipse.y * 0.92);
+          float past = max(acos(min(dot(d, uSun), 1.0)) - uEclipse.w, 0.0);
+          float crown = exp(-past / 0.006) * 2.2 + exp(-past / 0.06) * (0.2 + 0.8 * rays) * 0.75 + exp(-past / 0.22) * 0.16;
+          col += vec3(1.0, 0.95, 0.86) * crown * uEclipse.y;
+          col = mix(col, dot(col, vec3(0.3, 0.5, 0.2)) * vec3(1.25, 0.95, 0.6), uEclipse.z * 0.5 * (1.0 - 0.6 * pow(ts, 1.5)));
+          col += vec3(1.0, 0.8, 0.42) * uEclipse.z * (pow(ts, 5.0) * 0.62 * (0.15 + 0.85 * rays) + pow(ts, 16.0) * 0.5);
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -864,9 +887,11 @@ export async function createWorld({ air, scene, say, turn }) {
      * a lip of earth thrown up round it and streaks of it flung further. No two are the same shape. Nothing grows in
      * it. It is put back with the rest (`unbare`), last dug first.
      */
-    dig(x, z, r, depth, { lip = 0.17 * depth, rays = 1 } = {}) {
+    dig(x, z, r, depth, { lip = 0.17 * depth, rays = 1, spread = 2.4, later = false } = {}) {
       if (caps.length) capBite(x, z, r);
-      const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN), far = r * 2.4, sd = x * 0.37 + z * 0.73;
+      // (`spread`: how far out, in radii, anything is changed. A hole with no lip and nothing flung needs less than a crater does, and costs less.
+      // `later`: whoever keeps the physics' ground is not told now, which is most of what a hole costs: the stretch is kept in `dugLater` for `tellDug`)
+      const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN), far = r * spread, sd = x * 0.37 + z * 0.73;
       const kept = { k: [], was: [], dug: { c: [], was: [], bare: [] }, box: [x - far, z - far, x + far, z + far] };
       (kindMap.bares ??= []).push(kept);
       // (no deeper than a little way into the water under the meadow)
@@ -894,7 +919,7 @@ export async function createWorld({ air, scene, say, turn }) {
       }
       dugAny = true;
       U.tHeight.value.needsUpdate = true; U.tKind.value.needsUpdate = true;
-      world_.onDig?.(kept.box);
+      if (later) world_.dugLater.push(kept.box); else world_.onDig?.(kept.box);
       return kept.dug.c.length;
     },
     /**
@@ -902,7 +927,7 @@ export async function createWorld({ air, scene, say, turn }) {
      * its middle, its sides thrown up a little, wider in some places than others. Put back with the rest (`unbare`).
      * `small`: how finely the physics is to follow it (m).
      */
-    gash(pts, w, depth, { lip = 0.16 * depth, small = 2 } = {}) {
+    gash(pts, w, depth, { lip = 0.16 * depth, small = 2, later = false } = {}) {
       if (pts.length < 2) return 0;
       const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN), far = w * 2.4;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -934,7 +959,7 @@ export async function createWorld({ air, scene, say, turn }) {
       }
       dugAny = true;
       U.tHeight.value.needsUpdate = true; U.tKind.value.needsUpdate = true;
-      world_.onDig?.(kept.box, small);
+      if (later) world_.dugLater.push(kept.box); else world_.onDig?.(kept.box, small);
       return kept.dug.c.length;
     },
     /**
@@ -1239,6 +1264,47 @@ export async function createWorld({ air, scene, say, turn }) {
     start: { x: sx, z: sz, yaw: Math.atan2(WAY[1][0] - sx, WAY[1][1] - sz) },
     way: new THREE.CatmullRomCurve3(WAY.map(([x, z]) => V(x, 0, z))).getPoints(160).map((p) => [p.x, p.z]),
     fov: 62, far: 6000, sun: SUN,
+    /** Holes dug with `later`: so many of them (all, if none is said) are now told to whoever keeps the physics' ground, laid so coarsely (m). */
+    dugLater: [],
+    tellDug(n = Infinity, coarse = 2) { while (n-- > 0 && world_.dugLater.length) world_.onDig?.(world_.dugLater.shift(), coarse); },
+    /**
+     * Gather: how far the clouds have drawn back from the sun; how much of the sun is covered (0 to 1: the sky goes
+     * dark, and so does the light on everything under it); how far it has all gone to gold; and how big the thing
+     * before the sun is, as the eye sees it (its half-width, in radians).
+     */
+    eclipse(clear, cover = 0, gold = 0, wide = 0.023) {
+      sky.material.uniforms.uEclipse.value.set(clear, cover, gold, wide);
+      if (cover === world_.covered) return;
+      world_.covered = cover;
+      const L = (world_.day ??= { sun: U.uSunCol.value.clone(), sky: U.uSkyCol.value.clone(), haze: U.uHaze.value.clone(), hazeSun: U.uHazeSun.value.clone(), dSun: new THREE.Color(0.14, 0.105, 0.07), dSky: new THREE.Color(0.085, 0.105, 0.2), dHaze: new THREE.Color(0.1, 0.12, 0.2), dHazeSun: new THREE.Color(0.5, 0.33, 0.19) });
+      U.uSunCol.value.copy(L.sun).lerp(L.dSun, cover); U.uSkyCol.value.copy(L.sky).lerp(L.dSky, cover);
+      U.uHaze.value.copy(L.haze).lerp(L.dHaze, cover); U.uHazeSun.value.copy(L.hazeSun).lerp(L.dHazeSun, cover);
+    },
+    covered: 0,
+    /** Gather's landing: the clouds are gone within so wide a circle of the sky (radians) about a way, so wholly (0 to 1). */
+    blow(dir, wide, k) { const u = sky.material.uniforms; u.uBlow.value.set(dir.x, dir.y, dir.z, wide); u.uBlowK.value = k; },
+    /**
+     * Gather's landing: the turf is stripped from the ground where a wall of air has just passed, between r0 and r1
+     * metres of a place: all of it near, in streaks further out, none past `far`. Put back with the rest (`unbare`).
+     */
+    scour(x, z, r0, r1, far) {
+      const at = (v, o) => Math.floor(((v - o) / MAP.size) * 512), kept = { k: [], was: [] }, sd = x * 0.37 + z * 0.73;
+      for (let j = Math.max(0, at(z - r1, MAP.z0)); j <= Math.min(511, at(z + r1, MAP.z0)); j++) for (let i = Math.max(0, at(x - r1, MAP.x0)); i <= Math.min(511, at(x + r1, MAP.x0)); i++) {
+        const px = MAP.x0 + ((i + 0.5) / 512) * MAP.size, pz = MAP.z0 + ((j + 0.5) / 512) * MAP.size, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz);
+        if (d < r0 || d >= r1 || d >= far) continue;
+        // (how much goes: everything out to six tenths of the way; past that, less and less, and in streaks that lie along the way the air went)
+        const ax = dx / (d || 1), az = dz / (d || 1), streak = Math.min(1, Math.max(0, 0.5 + 0.42 * noise(ax * 7 + sd, az * 7 - sd) + 0.28 * noise(px * 0.17 + 3, pz * 0.17))), t = Math.max(0, (d / far - 0.6) / 0.4);
+        const f = sstep(t - 0.16, t + 0.1, streak) * (1 - t * t * t);
+        if (f < 0.03) continue;
+        const k = (j * 512 + i) * 4;
+        kept.k.push(k); kept.was.push(kindMap[k], kindMap[k + 2], kindMap[k + 3]);
+        kindMap[k] = Math.max(kindMap[k], 215 * f); kindMap[k + 2] *= 1 - f; kindMap[k + 3] *= 1 - f;
+      }
+      if (!kept.k.length) return 0;
+      (kindMap.bares ??= []).push(kept);
+      U.tKind.value.needsUpdate = true;
+      return kept.k.length;
+    },
     counts: { dabs: dabs.count, pieces: solids.count },
     /** Writes to what has been done to the ground: channel 0 burnt, 1 frozen, 2 wet, 3 overgrown; amount -1 to 1. */
     mark(x, z, radius, channel, amount) {

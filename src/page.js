@@ -14,13 +14,16 @@ export function createPage(renderer) {
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 } },
+    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDust: { value: new THREE.Vector4() }, uDustB: { value: new THREE.Vector4(10, 0, 0, 8) }, uDustCam: { value: new THREE.Vector3() }, uDustInvVP: { value: new THREE.Matrix4() }, uDustNF: { value: new THREE.Vector2(0.12, 6000) } },
     vertexShader: QUAD,
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform vec4 uCutLine; uniform vec4 uCutFx; uniform vec2 uCutRing; uniform vec4 uCutDraw; uniform vec4 uCutWorld; uniform vec4 uCutWorldN; uniform mat4 uCutInvVP; uniform vec3 uCutCam; uniform vec3 uCutMid; uniform vec2 uCutDome; uniform vec4 uCutStep; uniform sampler2D tRunes; uniform float uDoom; uniform float uDoomWarm; uniform float uRewind; uniform float uWave; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
       in vec2 vUv;
       layout(location = 0) out vec4 outC;
+      uniform vec4 uDust; uniform vec4 uDustB; uniform vec3 uDustCam; uniform mat4 uDustInvVP; uniform vec2 uDustNF;
+      // (where a ray from o along d goes into and out of a ball of radius R about the middle: no hit, the first is past the second)
+      vec2 dustBall(vec3 o, vec3 d, float R) { float b = dot(o, d), h = b * b - dot(o, o) + R * R; if (h < 0.0) return vec2(1e9, -1e9); h = sqrt(h); return vec2(-b - h, -b + h); }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       ${SIGIL}
       // The rim of the game's own circle, as every spell writes it (sigil.js): its two rings with the marks of a dial
@@ -180,6 +183,38 @@ export function createPage(renderer) {
         if (domeIn + domeRim > 0.0) c = c * (1.0 + 0.1 * domeIn) + vec3(1.0, 0.96, 0.86) * domeRim;
         // (and for a moment after, the day is pale, as if the light had been knocked out of it)
         if (uCutWorldN.w > 0.0) { float hl = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, vec3(hl) * 1.1 + vec3(0.24, 0.2, 0.12), uCutWorldN.w * 0.3); }
+        // Gather's shock (gather.js): not a skin but a thickness of dust, as a great blast raises: a ball of it that
+        // swells from the place, thickest just behind its front and thinning for many metres behind that, thick along
+        // the ground it has torn up and thin overhead. It is looked through as far as whatever stands in the view, so
+        // it is in front of what is beyond it and behind what is nearer; and whoever it goes over is inside it.
+        if (uDust.w > 0.0) {
+          vec4 dq = uDustInvVP * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 dd = normalize(dq.xyz / dq.w - uDustCam);
+          vec4 df = uDustInvVP * vec4(0.0, 0.0, 1.0, 1.0); vec3 dfw = normalize(df.xyz / df.w - uDustCam);
+          float ddep = textureLod(tDepth, vUv, 0.0).r, dzz = uDustNF.x * uDustNF.y / (uDustNF.y - ddep * (uDustNF.y - uDustNF.x)), tEnd = dzz / max(dot(dd, dfw), 0.05);
+          vec3 oo = uDustCam - uDust.xyz; float Rw = uDust.w, Tk = uDustB.x;
+          vec2 so = dustBall(oo, dd, Rw), si = dustBall(oo, dd, max(Rw - Tk, 0.01));
+          float od = 0.0, pale = 0.0, jit = hash(gl_FragCoord.xy + 7.0);
+          for (int seg = 0; seg < 2; seg++) {
+            if (seg == 1 && si.x >= si.y) break;
+            float a0 = seg == 0 ? max(so.x, 0.0) : max(si.y, 0.0), a1 = min(seg == 0 ? (si.x < si.y ? si.x : so.y) : so.y, tEnd);
+            if (a1 <= a0) continue;
+            // (looked at closely where it is thick, which is just behind its front: the steps along the way are
+            // short at whichever end of this stretch is nearer the front, and longer and longer away from it)
+            float len = a1 - a0; bool atA = length(oo + dd * a0) > length(oo + dd * a1);
+            for (int i = 0; i < 9; i++) {
+              float ua = float(i) / 9.0, ub = float(i + 1) / 9.0, um = (float(i) + jit) / 9.0, st = len * (ub * ub - ua * ua), tq = len * um * um;
+              vec3 pp = oo + dd * (atA ? a0 + tq : a1 - tq); float rr = max(length(pp), 0.01), sb = Rw - rr;
+              float dn = smoothstep(0.0, 0.9, sb) * exp(-sb / (Tk * 0.4));
+              // (not even: it is torn, in streaks that lie along the way it goes)
+              dn *= 0.35 + 0.65 * (vnoise(pp.x / rr * 13.0 + sb * 0.2) + vnoise(pp.z / rr * 13.0 - sb * 0.16 + 5.0)) * (0.6 + 0.6 * vnoise(pp.y * 0.45 + pp.x / rr * 37.0));
+              dn *= 0.22 + 0.78 * exp(-max(pp.y + uDust.y - uDustB.z, 0.0) / uDustB.w);
+              od += dn * st; pale += dn * st * exp(-sb / 2.2);
+            }
+          }
+          float cover = 1.0 - exp(-od * uDustB.y);
+          vec3 dustC = mix(vec3(0.5, 0.41, 0.3), vec3(0.93, 0.88, 0.78), clamp(pale / max(od, 1e-3), 0.0, 1.0) * 0.7);
+          c = mix(c, dustC * (0.9 + 0.25 * jit), cover * 0.98);
+        }
         // time wound back: the colours part, more toward the edge of the view, and the picture is drawn out along the way to its middle
         if (uRewind > 0.0) {
           vec2 rd = at - 0.5, off = rd * length(rd * asp0) * 0.03 * uRewind; vec3 acc = vec3(0.0);
@@ -343,6 +378,7 @@ export function createPage(renderer) {
   stage.add(quad);
   const flat = new THREE.Camera(), v = new THREE.Vector3(), fwd = new THREE.Vector3();
   const domeAt = new THREE.Vector3();
+  let sunDim = 1;
   return {
     depth: scene.depthTexture,
     /** How much fire is in the eye, 0 to 1. */
@@ -355,13 +391,14 @@ export function createPage(renderer) {
     /** The colour the day goes dark to. */
     doomTint(r, g, b, keep = 0.05) { print.uniforms.uDoomCol.value.set(r, g, b); print.uniforms.uDoomKeep.value = keep; },
     /** A singularity as the eye sees it: at a place in the world, of so great a radius (m), so strongly there (0 none), and how hard the view is drawn to it. */
-    hole(camera, place, radius, power, pull, front = 0) {
+    hole(camera, place, radius, power, pull, front = 0, back = 0) {
       const u = print.uniforms.uHole.value, b = print.uniforms.uHoleB.value;
       v.copy(place).project(camera);
       if (power <= 0 || v.z > 1 || v.z < -1) { u.w = 0; b.z = 0; return; }
       const k = 1 / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(camera.position.distanceTo(place), 1));
       u.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, radius * 1.6 * k, power); b.set(radius * k, v.z * 0.5 + 0.5, pull, 0);
-      print.uniforms.uHoleC.value.set(camera.near, camera.far, radius, -v.copy(place).applyMatrix4(camera.matrixWorldInverse).z);
+      // (`back`: only what is so much further off than the place is bent: a thing that stands there itself is left as it is)
+      print.uniforms.uHoleC.value.set(camera.near, camera.far, radius, -v.copy(place).applyMatrix4(camera.matrixWorldInverse).z + back);
     },
     set ink(v) { print.uniforms.uInk.value = v; },
     /** The Cleave (cleave.js → post): its line on the screen, which beat of its instant, the ring as it is let go, the colours parting, and its rings. */
@@ -380,6 +417,15 @@ export function createPage(renderer) {
       if (o.age > 0 && o.camera) { u.uCutInvVP.value.multiplyMatrices(o.camera.matrixWorld, o.camera.projectionMatrixInverse); u.uCutCam.value.copy(o.camera.position); }
     },
     set white(v) { print.uniforms.uWhite.value = v; },
+    /** Gather's shock, a ball of dust (o: `on`, where its middle is `C`, how far out its front `R`, how thick `T`, how dense `power`, the ground's height `floor`, how high it stands `tall`). */
+    dust(camera, o) {
+      const u = print.uniforms;
+      if (!o || !o.on) { u.uDust.value.w = 0; return; }
+      u.uDust.value.set(o.C.x, o.C.y, o.C.z, o.R); u.uDustB.value.set(o.T, o.power, o.floor, o.tall);
+      u.uDustInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uDustCam.value.copy(camera.position); u.uDustNF.value.set(camera.near, camera.far);
+    },
+    /** How much of the sun's shafts are left (1: all; less while something stands before it). */
+    set sunDim(v) { sunDim = v; },
     set blaze(v) { print.uniforms.uBlaze.value = v; },
     /** The ring a blast sends out, as the eye sees it: round a place in the world, so far out, so strong. */
     shock(camera, place, radius, power) {
@@ -412,7 +458,7 @@ export function createPage(renderer) {
       camera.getWorldDirection(fwd);
       const facing = fwd.dot(sun);
       v.copy(camera.position).addScaledVector(sun, 1000).project(camera);
-      print.uniforms.uSunUv.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, facing > 0 ? Math.min(1, facing * 1.6) : 0);
+      print.uniforms.uSunUv.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, facing > 0 ? Math.min(1, facing * 1.6) * sunDim : 0);
       renderer.setRenderTarget(scene);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();
