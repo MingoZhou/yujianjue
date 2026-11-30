@@ -8,9 +8,9 @@ import { SIGIL } from './sigil.js';
 
 const QUAD = /* glsl */ `out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-export function createPage(renderer) {
+export function createPage(renderer, samples = 4) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const scene = new THREE.WebGLRenderTarget(size.x, size.y, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  const scene = new THREE.WebGLRenderTarget(size.x, size.y, { samples, type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
@@ -509,6 +509,8 @@ export function createPage(renderer) {
       if (v.z > 1 || v.z < -1) { u.w = 0; return; }
       u.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, radius / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(d, 1)), power);
     },
+    /** How many times each point of the picture is sampled, for smooth edges (it is made again at once). */
+    set samples(n) { if (scene.samples !== n) { scene.samples = n; scene.dispose(); } },
     resize() {
       renderer.getDrawingBufferSize(size);
       scene.setSize(size.x, size.y);

@@ -120,6 +120,9 @@
          while a pad's button is held toward it. */
       #reset-tip { position: fixed; right: 3.4vh; top: 3.6vh; display: flex; align-items: center; gap: 0.7em; pointer-events: none; color: #f6ead0; font: 1.75vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; transition: opacity 0.5s; }
       #reset-tip[hidden] { display: none; }
+      #grade-note { position: fixed; left: 3.6vh; top: calc(2.8vh + clamp(46px, 7.4vh, 96px) + 8.6vh); pointer-events: none; color: #f6ead0; font: 1.4vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0; transition: opacity 0.9s; }
+      #grade-note.on { opacity: 0.7; }
+      #grade-note[hidden], body.titled #grade-note, body.menued #grade-note, body.shot #grade-note { display: none; }
       #reset-tip .pb { font-size: 1.05em; }
       #reset-tip .w { position: relative; padding-bottom: 0.5em; margin-bottom: -0.5em; }
       #reset-tip .w::after { content: ''; position: absolute; left: 0; bottom: 0; height: 0.12em; width: calc(var(--g, 0) * (100% - 0.16em)); background: #f1d9a4; border-radius: 1px; }
@@ -198,6 +201,7 @@
     <div id="aim"></div>
     <div id="spells"></div>
     <div id="reset-tip" hidden><span class="k"></span><span class="w">Reset</span></div>
+    <div id="grade-note" hidden></div>
     <div id="grab" hidden>Click to play</div>
     <div id="seek" hidden>Looking for a rival</div>
     <div id="cut-tip" hidden>Drag to cut</div>

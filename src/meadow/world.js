@@ -93,7 +93,7 @@ const inside = (list, x, z) => Math.max(...list.map(([x0, z0, x1, z1]) => Math.m
 // What is under the meadow, going down: topsoil, earth, clay, stone.
 const EARTH = ['#3a2b20', '#80603f', '#b89060', '#6e5a48'].map((hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; });
 
-export async function createWorld({ air, scene, say, turn }) {
+export async function createWorld({ air, scene, say, turn, grade = null }) {
   const U = air.uniforms, group = new THREE.Group(), R = rng(4242), any = (list) => list[Math.floor(R() * list.length)];
   const paint = createPaint(air), dabs = createDabs(paint.leaf, paint.leafDepth), solids = createSolids(paint.solid, paint.solidDepth);
   const colliders = [], crowns = [], tmp = new THREE.Color(), nrm = V(0, 1, 0);
@@ -484,11 +484,12 @@ export async function createWorld({ air, scene, say, turn }) {
   gl_FragColor = vec4(air(lit(cCol, cSun * (vFace > 0.5 ? 0.8 : 1.0), 1.0) + cCol * lamps(vWorld), vWorld), 1.0);`,
   });
   // grass in two rings, and the flowers
-  group.add(
+  const lawns = [
     createGrass(air, { count: 300000, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
     createGrass(air, { count: 420000, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
     createFlowers(air, { count: 110000, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
-  );
+  ];
+  group.add(...lawns);
 
   // ============================================================================================================= water
   // Where the water has been boiled away, and how far (0 to 1): a picture of the meadow as the ground's state is,
@@ -839,7 +840,8 @@ export async function createWorld({ air, scene, say, turn }) {
     group.add(ranges);
   }
 
-  group.add(solids.build(), dabs.build());
+  const leaves = dabs.build();
+  group.add(solids.build(), leaves);
   scene.add(group);
 
   // ============================================================================================================ the light
@@ -848,7 +850,7 @@ export async function createWorld({ air, scene, say, turn }) {
   lamp.position.copy(SUN).multiplyScalar(160).add(V(HOME[0], 0, HOME[1]));
   lamp.target.position.set(HOME[0], 0, HOME[1]);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(4096, 4096);
+  lamp.shadow.mapSize.set(grade?.shadow ?? 4096, grade?.shadow ?? 4096);
   Object.assign(lamp.shadow.camera, { left: -84, right: 84, top: 84, bottom: -84, near: 20, far: 340 });
   lamp.shadow.camera.updateProjectionMatrix();
   lamp.shadow.bias = -0.0006;
@@ -1248,6 +1250,16 @@ export async function createWorld({ air, scene, say, turn }) {
      * with its shadow: a card builds a thing the first time it draws it, and for this that was the first cut on the hill,
      * a tenth of a second with the picture stopped.
      */
+    /**
+     * How much of the meadow is drawn (quality.js: `leaves`, `leafSize`, `leafShadow`, `shadow`, `grass`, `grassWide`).
+     * All of it is always there: this says how many of the leaves and blades the card is given, how big each is,
+     * and how fine the shadows are. It can be said again at any time.
+     */
+    less(g) {
+      leaves.userData.less(g.leaves); paint.leafGrow.value = g.leaves < 1 ? g.leafSize : 1; leaves.castShadow = Boolean(g.leafShadow);
+      for (const l of lawns) l.userData.less(g.grass, g.grassWide);
+      if (lamp.shadow.mapSize.x !== g.shadow) { lamp.shadow.mapSize.set(g.shadow, g.shadow); lamp.shadow.map?.dispose(); lamp.shadow.map = null; }
+    },
     warm(on) {
       if (on && !world_.speck) {
         const g = new THREE.BufferGeometry();

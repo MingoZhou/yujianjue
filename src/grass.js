@@ -115,6 +115,8 @@ export function createGrass(air, { count, tile, segs, fade, size, seed }) {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
+  /** So many of the blades are drawn (1: all), each so many times wider. */
+  mesh.userData.less = (share, wide = 1) => { g.instanceCount = Math.max(1, Math.round(count * share)); own.uSize.value.x = size[0] * wide; };
   return mesh;
 }
 
@@ -203,5 +205,6 @@ export function createFlowers(air, { count, tile, fade, seed }) {
   for (const mesh of [stems, heads]) { mesh.frustumCulled = false; mesh.receiveShadow = true; }
   const group = new THREE.Group();
   group.add(stems, heads);
+  group.userData.less = (share) => { sg.instanceCount = hg.instanceCount = Math.max(1, Math.round(count * share)); };
   return group;
 }

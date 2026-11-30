@@ -17,6 +17,7 @@ import { createAir, SUN } from './air.js';
 import { createWorld } from './meadow/world.js';
 import { createStaff } from './staff.js';
 import { createPage } from './page.js';
+import { GRADES, gradeNamed, qualityOf } from './quality.js';
 import { Walker } from './player.js';
 import { Input } from './input.js';
 import { createFx } from './fx.js';
@@ -43,6 +44,9 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
 const q = new URLSearchParams(location.search);
+// (how much of the meadow this machine is given: quality.js)
+// (what Settings says of it, and what the game came to for itself last time, are read before anything is made)
+const grade = (() => { let kept = {}, found = null; try { kept = JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}'); found = localStorage.getItem('small-magic.grade'); } catch { /* nothing kept */ } return qualityOf(q, kept.quality ?? 'auto', found); })();
 const capture = q.has('capture'), testing = q.has('patch-test');
 // ?dev: what is there for making the game, kept from players: the rule sets (a Rules page, the keys 5 to 0 and their name
 // under the round), the rival calmed or stilled with T, and Settings' menu sounds and looking about.
@@ -77,7 +81,7 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, grade.ratio) * grade.scale);
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -93,6 +97,9 @@ renderer.autoClear = false;
 }
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// (the shadows made only every so many frames, where a machine is given less: asked for by hand, below, before each such frame)
+renderer.shadowMap.autoUpdate = grade.shadowEvery <= 1;
+let shadowIn = 0;
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
 const fitting = [];
@@ -108,7 +115,7 @@ addEventListener('resize', fitView);
 const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
-const world = await createWorld({ air, renderer, scene, say, turn });
+const world = await createWorld({ air, renderer, scene, say, turn, grade });
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 // ?marks: a burnt patch and a frozen one by the start, to see that the ground takes what magic will write to it
@@ -143,7 +150,77 @@ if (staff) {
   staff.tip = (eye, out) => (third && me ? me.held.heart(out) : tip0(eye, out));
 }
 const input = new Input(renderer.domElement, { pads: !capture && !testing && !q.has('nopad') });
-const post = createPage(renderer);
+const post = createPage(renderer, grade.samples);
+/** The measure of quality is changed, now: by Settings, or by the game finding its frames long. */
+function regrade(name) {
+  if (grade.name === name) return;
+  Object.assign(grade, gradeNamed(name));
+  renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, grade.ratio) * grade.scale);
+  post.samples = grade.samples; world.less(grade);
+  renderer.shadowMap.autoUpdate = grade.shadowEvery <= 1; shadowIn = 0; renderer.shadowMap.needsUpdate = true;
+  fitView();
+}
+world.less(grade);
+// With Settings at `auto`, the measure is found by trying: the scene as it stands is drawn ten times at a measure,
+// shadows and all, each drawing waited for until the card has done it (so that is what a frame costs, whatever rate
+// the screen keeps), and the quickest of the last eight is taken: a machine that has only just loaded has other
+// things to do, and its frames then are longer than they will be (on a fast card, twice as long: taken by their
+// average it was given less than it could draw). Over the most that measure may cost, the next down is tried (or
+// the lowest at once, if it is far over). It is done afresh each visit, from the most, so a machine is never left
+// with less than it can draw. Under a second on a slow machine, a tenth on a fast one.
+const MOST = { high: 11.5, medium: 15 };
+function costNow() {
+  const gl = renderer.getContext(), px = new Uint8Array(4);
+  let least = Infinity;
+  for (let i = 0; i < 10; i++) {
+    const t = performance.now();
+    renderer.shadowMap.needsUpdate = true;
+    post.render(scene, camera, null, SUN);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    if (i >= 2) least = Math.min(least, performance.now() - t);
+  }
+  return least;
+}
+function findGrade() {
+  if (!grade.auto || capture || testing || document.visibilityState !== 'visible') return false;
+  // (always from the most: what was kept from an earlier visit is only what is drawn until this has been done)
+  regrade(GRADES[0]);
+  let c = costNow(), i = 0;
+  while (i < GRADES.length - 1 && c > MOST[GRADES[i]]) { i = c > MOST[GRADES[i]] * 2.6 ? GRADES.length - 1 : i + 1; regrade(GRADES[i]); if (i < GRADES.length - 1) c = costNow(); }
+  try { localStorage.setItem('small-magic.grade', grade.name); } catch { /* nowhere to keep it */ }
+  return true;
+}
+// What it chose is said once, small, under the spells, for four seconds as play first begins: only where it chose less
+// than all of it, and only with Settings at `auto` (who chose for themselves knows).
+const gradeNote = { el: document.getElementById('grade-note'), at: 0, done: false };
+function sayGrade(now) {
+  if (gradeNote.done || !gradeNote.el) return;
+  if (!gradeNote.at) {
+    if (!begun || capture || testing) return;
+    if (!grade.auto || grade.name === GRADES[0]) { gradeNote.done = true; return; }
+    gradeNote.at = now; gradeNote.el.textContent = `Quality: ${grade.name} · change in Settings`; gradeNote.el.hidden = false;
+    requestAnimationFrame(() => gradeNote.el.classList.add('on'));
+  } else if (now - gradeNote.at > 5200) { gradeNote.el.hidden = true; gradeNote.done = true; }
+  else if (now - gradeNote.at > 4000) gradeNote.el.classList.remove('on');
+}
+// And as a second look, in case that could not be done (the window was not being looked at as it loaded) or was wrong: in the first seconds of play, each time the middle frame of fifty is long (under about
+// forty a second) twice running, the measure goes down one; what it comes to is kept for the next visit. Only while
+// the window is being looked at: a window behind another is slowed by the browser, and that is not the machine.
+const auto = { frames: [], slow: 0, left: 0 };
+function autoGrade(ms) {
+  if (!grade.auto || auto.left <= 0 || document.visibilityState !== 'visible' || !document.hasFocus()) return;
+  auto.left--; auto.frames.push(ms);
+  if (auto.frames.length < 50) return;
+  const mid = auto.frames.sort((a, b) => a - b)[25]; auto.frames.length = 0;
+  if (mid <= 24) { auto.slow = 0; return; }
+  if (++auto.slow < 2) return;
+  auto.slow = 0;
+  const i = GRADES.indexOf(grade.name);
+  if (i < 0 || i >= GRADES.length - 1) { auto.left = 0; return; }
+  regrade(GRADES[i + 1]); auto.left = Math.max(auto.left, 400);
+  try { localStorage.setItem('small-magic.grade', grade.name); } catch { /* nowhere to keep it */ }
+}
+
 // magic: what is seen of it in the air, the fire that spreads by itself, and the spells
 const fx = createFx(air);
 scene.add(fx.group);
@@ -151,7 +228,7 @@ scene.add(fx.group);
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
 say('Raising the walls');
 await turn();
-const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn, slowCard: Number(q.get('slowcard')) || 1 }).catch((e) => { console.warn('no buildings:', e); return null; });
+const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn, slowCard: Number(q.get('slowcard')) || 1, share0: grade.name === 'low' ? 0.6 : grade.name === 'medium' ? 1 : 2, rung0: grade.name === 'low' ? 1 : 0 }).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
 else if (!q.has('noruin') && !duelling) lack('No buildings here: this browser has no WebGPU');
@@ -376,13 +453,14 @@ function tick(dt) {
   post.sear(camera, zenith?.sear, air.uniforms.uNow.value);
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
+  if (grade.shadowEvery > 1 && --shadowIn <= 0) { shadowIn = grade.shadowEvery; renderer.shadowMap.needsUpdate = true; }
   post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 || (zenith?.view.k ?? 0) > 0.03 ? null : staff, SUN);
 }
 
 // (the measuring tools were written for a figure seen from behind: these are the same handles on one seen from within)
 const head = new THREE.Vector3();
 const lab = window.lab = {
-  giant, gather, zenith, hymn, anthem, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
+  grade, regrade, giant, gather, zenith, hymn, anthem, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },
   doll: { man: { bones: { Head: { getWorldPosition: (v) => v.copy(walker.feet).setY(walker.feet.y + 1.66) } } } },
@@ -441,6 +519,8 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
 }
 world.warm?.(false);
 lap('first frames');
+findGrade();
+lap('its measure');
 
 let last = performance.now();
 function run() {
@@ -449,7 +529,7 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); tick((now - last) / 1000); last = now; } : null);
+  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); autoGrade(now - last); sayGrade(now); tick((now - last) / 1000); last = now; } : null);
 }
 fitView();
 loaded = true;
@@ -533,7 +613,7 @@ if (!capture) {
   // (what is kept from one visit to the next)
   // (`volume`: how loud all of it is, 0 to 1 along its slider, 1 as made. `mouse`: how fast the mouse turns the view,
   // as a part of how it was made, 1 as made)
-  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1 };
+  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1, quality: 'auto' };
   const SET = { ...AS_MADE };
   // The mouse's slider: from a tenth of how it was made to three times it, in steps that are finer below it (a
   // mouse that counts many dots to the inch wants far less; few want more). As made stands near its middle.
@@ -544,7 +624,14 @@ if (!capture) {
   if (!(SET.volume >= 0 && SET.volume <= 1)) SET.volume = 1;
   if (!(SET.mouse >= 0.1 && SET.mouse <= 3)) SET.mouse = 1;
   const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['slow', 'gentle', 'as made', 'quick', 'fast'], look0 = input.sensitivity;
+  let qualityWas = null;
   const settle = () => {
+    // (the measure of quality: what Settings says; at `auto` the game finds it for itself, and chosen afresh it begins again from all of it)
+    if (!grade.fixed && SET.quality !== qualityWas) {
+      const first = qualityWas === null; qualityWas = SET.quality;
+      if (GRADES.includes(SET.quality)) { grade.auto = false; regrade(SET.quality); }
+      else { grade.auto = true; if (!first) { regrade('high'); findGrade(); } auto.left = 600; auto.frames.length = 0; auto.slow = 0; }
+    }
     // (half way along its slider is about half as loud to the ear, which is a quarter of the signal)
     const loud = SET.volume * SET.volume;
     if (sound) { sound.quiet = !SET.sound; sound.master = loud; }
@@ -603,6 +690,7 @@ if (!capture) {
         music && { do: 'music', text: 'Music', value: SET.music ? 'on' : 'off' },
         music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
         { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
+        { do: 'quality', text: 'Quality', value: grade.fixed ? grade.name : GRADES.includes(SET.quality) ? SET.quality : `auto (${grade.name})`, off: grade.fixed },
         { do: 'mouse', text: 'Mouse sensitivity', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
         dev && { do: 'look', text: 'Looking about', value: LOOKS[SET.look] ?? 'as made' },
         { do: 'padkind', text: 'Controller shown as', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
@@ -652,6 +740,7 @@ if (!capture) {
       else if (act === 'sandbox') { const u = new URL(location.href); u.searchParams.set('sandbox', ''); location.href = u.toString().replace('sandbox=', 'sandbox'); }
       else if (act === 'pick') pickRules(l.rules);
       else if (act === 'sound') { SET.sound = !SET.sound; settle(); menu.draw(); }
+      else if (act === 'quality') { const all = ['auto', ...GRADES.slice().reverse()]; SET.quality = all[(all.indexOf(SET.quality) + 1) % all.length]; settle(); menu.draw(); }
       else if (act === 'music') { SET.music = !SET.music; settle(); menu.draw(); }
       else if (act === 'volume') { const v = Math.min(1, Math.max(0, Math.round((l.to !== undefined ? l.to : SET.volume + 0.05 * l.by) * 20) / 20)); if (v !== SET.volume) { SET.volume = v; settle(); menu.draw(); } }
       else if (act === 'mouse') { const n = MOUSE.length - 1, i = Math.min(n, Math.max(0, l.to !== undefined ? Math.round(l.to * n) : mouseAt() + l.by)); if (MOUSE[i] / 100 !== SET.mouse) { SET.mouse = MOUSE[i] / 100; settle(); menu.draw(); } }
@@ -771,7 +860,7 @@ if (!capture) {
   // (with a pad plugged in, they are told it can begin the game too)
   addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = 'Click, or press any button, to begin'; });
   // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
-  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); fitView(); });
+  window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, grade.ratio) * grade.scale); fitView(); });
   // ready: the bar is full, and they are asked to begin
   ready = true;
   bar?.style.setProperty('--p', 1);

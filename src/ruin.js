@@ -35,7 +35,7 @@ function lookOf(p) {
   return [4, { crate: '#b98a52', barrel: '#75502f', door: '#5f4128', shutter: '#3f6f60', floor: '#9c774a', cladding: '#8a6844' }[r] ?? '#8a6844'];
 }
 
-export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard = 1 }) {
+export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard = 1, share0 = 2, rung0 = 0 }) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
   const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
@@ -70,8 +70,12 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   for (let guard = 0; !s.settle(6) && guard < 1200; guard++) { if (guard % 6 === 0) say?.('Raising the walls'); await sleep(1); }
   // (every weld that has broken, in the order they went: the spell of time makes them again, last first)
   const breaks = s.order;
+  // (welds seen broken within two seconds of the meadow being put back, between pieces that are held fast: made again, in `update`)
+  const remend = [];
+  let putBackAt = -1e9, remended = 0;
   world.onBreak((joint) => {
     const i = s.markBroken(joint);
+    if (i >= 0 && performance.now() - putBackAt < 2000 && heldFast(s.welds[i].a) && heldFast(s.welds[i].b)) { remend.push(i); return; }
     // (a puff of dust where a joint in masonry lets go, now and then)
     if (i < 0 || !fx || Math.random() > 0.3) return;
     const w = s.welds[i], pc = s.pieces[w.a], p = s.position(w.a);
@@ -238,6 +242,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   // lies on its trunk, its crown pressed against the ground and half its leaves shaken off; it is taken up whole and stripped bare as it is whirled; and when it is
   // destroyed its boughs go in leaves and splinters and its trunk is let go as logs, which the physics does well. The meadow draws it: it is told here where each part is.
   const kOf = new Map(); ids.forEach((i, k) => kOf.set(i, k));
+  /** Whether a piece (as the structure numbers them) is held fast: it is the ground, or its company has not been let go. */
+  const heldFast = (id) => { const k = kOf.get(id); if (k === undefined) return true; const C = comps[compOf[k]]; return !C || !C.live; };
   const partOfK = new Int32Array(ids.length), logK = new Uint8Array(ids.length), groves = [], PT = air.parts, PW = PT.W, Ph = (v) => [v[0], -v[2], v[1]];
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const spinOf = (ax, ang) => { const sh = Math.sin(ang / 2); return [ax[0] * sh, ax[1] * sh, ax[2] * sh, Math.cos(ang / 2)]; };
@@ -403,23 +409,41 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   // long asks for two steps, so a card that was behind fell further behind: a few frames a second, on some, for as
   // long as a Gather was held and for a minute after it. So the card's time for a step is measured (by its own clock
   // where it has one that can be read, one step in a dozen; else by how long it is before the card says it has
-  // done; the middle of the last five timings is taken), and where the steps a frame asks for would take more than half the frame, fewer are taken. What falls
-  // then falls slower on such a machine, and its frames come as fast as the picture can be drawn. A card that keeps
-  // up is asked nothing. (`slowCard`: the card's time is taken to be so many times what it is, for looking into it.)
-  const SHARE = 0.5, cardClock = device.features.has('timestamp-query');
-  let stepMs = 0, frameMs = 16.7, frameAt = 0, credit = 0, timeIn = 0, timing = false, behind = 0;
+  // done; the middle of the last five timings is taken), and where the steps a frame asks for would take more than its share of the frame, the solver first makes fewer passes over each step (eight for twelve, then six: what is built still stands), and then the steps are made longer:
+  // forty-five a second, or thirty, in place of sixty, each of more of the world's time, so that the world keeps its
+  // pace; and what moves is drawn between one step and the next (`draw`), so that it is not seen to go in jumps.
+  // Only if thirty a second are still too many is the world itself slowed: what falls then falls slower
+  // on such a machine, and its frames come as fast as the picture can be drawn. A card that keeps up is asked nothing. (`slowCard`: the card's time is taken to be so many times what it is, for looking into it.)
+  // (`share`: how much of a frame the physics may take: all it asks for while frames come on time, down to a half
+  // while they come late; kept from one waking to the next, and begun lower on a machine that is given less of the meadow. `best`: the shortest the frames have lately been, which is what on time is measured by.)
+  const cardClock = device.features.has('timestamp-query');
+  let share = share0, best = 16.7;
+  let stepMs = 0, frameMs = 16.7, frameAt = 0, timeIn = 0, timing = false, behind = 0;
+  // (what it may do to cost the card less, a rung at a time: fewer passes of the solver over each step, then longer
+  // steps; which rung it is on; and for how long the rung below would have done)
+  const RUNGS = [[ITERATIONS, DT], [8, DT], [8, 1 / 45], [6, 1 / 45], [6, 1 / 30]];
+  let rung = Math.min(RUNGS.length - 1, Math.max(0, rung0)), easy = 0;
+  // (`known`: the card's time is of the rung it is on now: after a change of rung three new timings are waited for, taken every third step)
   const took = [];
-  const stepTook = (ms) => { took.push(ms); if (took.length > 5) took.shift(); if (took.length >= 3) stepMs = took.slice().sort((a, b) => a - b)[took.length >> 1]; };
+  let known = true;
+  const stepTook = (ms) => { took.push(ms); if (took.length > 5) took.shift(); if (took.length >= 3) { stepMs = took.slice().sort((a, b) => a - b)[took.length >> 1]; known = true; } };
   /** The physics' steps for this frame: all that it asks for, or as many as the card has time for. */
   const stepPhysics = (dt) => {
-    const T = stepMs * slowCard, want = Math.min(2, frameMs / (DT * 1000));
-    let most = 2;
-    if (T * want > SHARE * frameMs) { credit = Math.min(2, credit + (SHARE * frameMs) / T); most = Math.floor(credit); credit -= most; behind += (Math.max(0, 1 - (SHARE * frameMs) / (T * want)) - behind) * 0.05; }
-    else { credit = 0; behind *= 0.95; }
-    if (most < 1) return;
-    world.maxSubsteps = most;
-    if (cardClock) { if (--timeIn <= 0) { timeIn = 12; solver.profileNextStep((p) => stepTook(p.collision + p.adjacency + p.coloring + p.solve)); } world.update(dt); return; }
-    const n = world.update(dt);
+    const T = stepMs * slowCard;
+    // (a second of the world should cost the card no more than its share. Over it: up a rung, once the card's time
+    // on this rung is known (a timing comes every dozen steps: five frames are waited). Well under it for two
+    // seconds: down a rung, to find whether the card can now do more)
+    { const need = T / (share * 1000), step = RUNGS[rung][1];
+      if (need > step * 1.05) { if (known && rung < RUNGS.length - 1 && (easy -= 1) < -5) { rung++; easy = 0; took.length = 0; known = false; timeIn = 0; } }
+      else if (rung > 0 && need < step * 0.55) { if (easy < 0) easy = 0; if (known && (easy += frameMs) > 2000) { rung--; easy = 0; took.length = 0; known = false; timeIn = 0; } }
+      else easy = 0;
+      if (solver.params.iterations !== RUNGS[rung][0]) solver.params.iterations = RUNGS[rung][0];
+      if (world.dt !== RUNGS[rung][1]) world.dt = RUNGS[rung][1]; }
+    // (how fast the world may go: its own pace, if a second of it costs the card no more than its share; else so much slower)
+    const pace = T > 0 ? Math.min(1, (share * world.dt * 1000) / T) : 1;
+    behind += (1 - pace - behind) * 0.05;
+    if (cardClock) { if (--timeIn <= 0) { timeIn = known ? 12 : 3; solver.profileNextStep((p) => stepTook(p.collision + p.adjacency + p.coloring + p.solve)); } world.update(dt * pace); return; }
+    const n = world.update(dt * pace);
     // (the wait itself is some milliseconds on any card: they are taken off)
     if (n > 0 && !timing) { timing = true; const t0 = performance.now(); device.queue.onSubmittedWorkDone().then(() => { stepTook(Math.max(0, performance.now() - t0 - 5) / n); timing = false; }, () => { timing = false; }); }
   };
@@ -516,9 +540,23 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
 
   const seenP = new Float32Array(ids.length * 3).fill(1e9), seenQ = new Float32Array(ids.length * 4), hq = new THREE.Quaternion();
   let halvesNew = false;
+  // (where every piece was at the step before the last that has been read back, and at the last: while the steps are
+  // longer than a frame, a piece is drawn between the two)
+  const snapAP = new Float32Array(ids.length * 3), snapAQ = new Float32Array(ids.length * 4), snapBP = new Float32Array(ids.length * 3), snapBQ = new Float32Array(ids.length * 4), drawP = new Float32Array(ids.length * 3), drawQ = new Float32Array(ids.length * 4);
+  let snapAt = -1e9, snapEvery = 33, smoothing = false;
   function draw() {
     let lo = Infinity, hi = -1;
     stir = 0;
+    // (longer steps: every piece is read, and if any has moved a new step has come back)
+    const tNow = performance.now(), smooth = !replay && (world.dt > DT * 1.01 || tNow - snapAt < 150);
+    let between = 1;
+    if (smooth) {
+      let fresh = false;
+      for (let k = 0; k < ids.length; k++) { const body = s.bodies[ids[k]]; if (cap[k] || !body) continue; body.poseInto(pos, k * 3, rot, k * 4); if (!fresh && (pos[k * 3] !== snapBP[k * 3] || pos[k * 3 + 1] !== snapBP[k * 3 + 1] || pos[k * 3 + 2] !== snapBP[k * 3 + 2] || rot[k * 4] !== snapBQ[k * 4])) fresh = true; }
+      if (!smoothing) { smoothing = true; snapBP.set(pos); snapBQ.set(rot); snapAP.set(pos); snapAQ.set(rot); snapAt = tNow; }
+      else if (fresh) { snapAP.set(snapBP); snapAQ.set(snapBQ); snapBP.set(pos); snapBQ.set(rot); snapEvery = Math.min(70, Math.max(12, tNow - snapAt)); snapAt = tNow; }
+      between = Math.min(1, (tNow - snapAt) / snapEvery);
+    } else smoothing = false;
     for (let k = 0; k < ids.length; k++) {
       const piece = s.pieces[ids[k]];
       // (while time is gone back over they are drawn where they were, which the spell of time has written here)
@@ -539,12 +577,26 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
       }
       // (what has left the world, thrown off the edge of the ground or flung out of it, moves for ever, and the physics would never rest: far enough gone, it is held where it is)
       if (!replay && !cap[k] && (pos[p3 + 2] < -60 || pos[p3 + 2] > 900 || Math.abs(pos[p3]) > 520 || Math.abs(pos[p3 + 1]) > 520)) { const body = s.bodies[ids[k]]; if (body && !body.fixed) body.setFixed(true); }
+      // (where it is drawn: where it is; or, while the steps are longer than a frame, between where it was a step ago
+      // and where it is. Not one that is carried by hand, which is already moved every frame; nor one that was put
+      // somewhere else in a step, which made no journey)
+      let x = pos[p3], y = pos[p3 + 1], z = pos[p3 + 2], qx = rot[q4], qy = rot[q4 + 1], qz = rot[q4 + 2], qw = rot[q4 + 3];
+      if (smooth && between < 1 && !cap[k]) {
+        const ax = snapAP[p3], ay = snapAP[p3 + 1], az = snapAP[p3 + 2], dx = x - ax, dy = y - ay, dz = z - az;
+        if (dx * dx + dy * dy + dz * dz < 9) {
+          x = ax + dx * between; y = ay + dy * between; z = az + dz * between;
+          const bx = snapAQ[q4], by = snapAQ[q4 + 1], bz = snapAQ[q4 + 2], bw = snapAQ[q4 + 3], sg = bx * qx + by * qy + bz * qz + bw * qw < 0 ? -1 : 1;
+          qx = bx + (qx * sg - bx) * between; qy = by + (qy * sg - by) * between; qz = bz + (qz * sg - bz) * between; qw = bw + (qw * sg - bw) * between;
+          const ql = Math.hypot(qx, qy, qz, qw) || 1; qx /= ql; qy /= ql; qz /= ql; qw /= ql;
+        }
+      }
+      drawP[p3] = x; drawP[p3 + 1] = y; drawP[p3 + 2] = z; drawQ[q4] = qx; drawQ[q4 + 1] = qy; drawQ[q4 + 2] = qz; drawQ[q4 + 3] = qw;
       if (partOfK[k]) continue;
       // (most of them stand still: only one that has moved since it was last drawn is drawn again, and only that stretch of them is sent to the card)
-      const moved = Math.abs(pos[p3] - seenP[p3]) + Math.abs(pos[p3 + 1] - seenP[p3 + 1]) + Math.abs(pos[p3 + 2] - seenP[p3 + 2]);
-      if (moved < 2e-5 && Math.abs(rot[q4] - seenQ[q4]) + Math.abs(rot[q4 + 1] - seenQ[q4 + 1]) + Math.abs(rot[q4 + 2] - seenQ[q4 + 2]) + Math.abs(rot[q4 + 3] - seenQ[q4 + 3]) < 2e-5) continue;
-      seenP[p3] = pos[p3]; seenP[p3 + 1] = pos[p3 + 1]; seenP[p3 + 2] = pos[p3 + 2]; seenQ[q4] = rot[q4]; seenQ[q4 + 1] = rot[q4 + 1]; seenQ[q4 + 2] = rot[q4 + 2]; seenQ[q4 + 3] = rot[q4 + 3];
-      m.compose(P.set(pos[p3], pos[p3 + 1], pos[p3 + 2]), Q.set(rot[q4], rot[q4 + 1], rot[q4 + 2], rot[q4 + 3]), S.set(piece.size[0], piece.size[1], piece.size[2])).premultiply(base);
+      const moved = Math.abs(x - seenP[p3]) + Math.abs(y - seenP[p3 + 1]) + Math.abs(z - seenP[p3 + 2]);
+      if (moved < 2e-5 && Math.abs(qx - seenQ[q4]) + Math.abs(qy - seenQ[q4 + 1]) + Math.abs(qz - seenQ[q4 + 2]) + Math.abs(qw - seenQ[q4 + 3]) < 2e-5) continue;
+      seenP[p3] = x; seenP[p3 + 1] = y; seenP[p3 + 2] = z; seenQ[q4] = qx; seenQ[q4 + 1] = qy; seenQ[q4 + 2] = qz; seenQ[q4 + 3] = qw;
+      m.compose(P.set(x, y, z), Q.set(qx, qy, qz, qw), S.set(piece.size[0], piece.size[1], piece.size[2])).premultiply(base);
       mesh.setMatrixAt(k, m);
       if (k < lo) lo = k; if (k > hi) hi = k;
       if (moved > stir) stir = moved;
@@ -557,7 +609,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
       for (let i = 0; i < halves.length; i++) {
         const h = halves[i], sz = s.pieces[ids[h.src]].size;
         if (h.host < 0) { P.set(h.rp[0], h.rp[1], h.rp[2]); Q.set(h.rq[0], h.rq[1], h.rq[2], h.rq[3]); }
-        else { const a = h.host * 3, b = h.host * 4; hq.set(rot[b], rot[b + 1], rot[b + 2], rot[b + 3]); P.set(h.rp[0], h.rp[1], h.rp[2]).applyQuaternion(hq); P.x += pos[a]; P.y += pos[a + 1]; P.z += pos[a + 2]; Q.set(h.rq[0], h.rq[1], h.rq[2], h.rq[3]).premultiply(hq); }
+        else { const a = h.host * 3, b = h.host * 4; hq.set(drawQ[b], drawQ[b + 1], drawQ[b + 2], drawQ[b + 3]); P.set(h.rp[0], h.rp[1], h.rp[2]).applyQuaternion(hq); P.x += drawP[a]; P.y += drawP[a + 1]; P.z += drawP[a + 2]; Q.set(h.rq[0], h.rq[1], h.rq[2], h.rq[3]).premultiply(hq); }
         mesh.setMatrixAt(ids.length + i, m.compose(P, Q, S.set(sz[0], sz[1], sz[2])).premultiply(base));
       }
       if (!moved) im.clearUpdateRanges?.();
@@ -700,6 +752,9 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
     get fallen() { let f = 0; for (let k = 0; k < ids.length; k++) { const a = s.pieces[ids[k]].pos; if (Math.hypot(pos[k * 3] - a[0], pos[k * 3 + 1] - a[1], pos[k * 3 + 2] - a[2]) > 0.5) f++; } return f; },
     update(dt) {
       { const now = performance.now(); if (frameAt) frameMs += (Math.min(120, now - frameAt) - frameMs) * 0.08; frameAt = now; }
+      // (on time: within an eighth of the shortest they have lately been. Late, the physics' share comes down a quarter to one a second; on time, it goes back up an eighth a second)
+      if (frameMs < best) best = frameMs; else best += (frameMs - best) * 0.0005;
+      if (asleep) { /* (kept as it was: a card that was behind will be behind again) */ } else if (frameMs > Math.max(8, best * 1.125)) share = Math.max(0.5, share - 0.004 * Math.min(4, frameMs / best)); else share = Math.min(2, share + 0.002);
       if (relayQ.length) relayWork(2.5);
       if (replay) { draw(); for (const g of groves) { if (g.state !== 'stand' && g.state !== 'logs') follow(g); show(g); } if (stirred) { PT.tex.needsUpdate = true; stirred = false; } return; }
       if (easing > 0) { easing = Math.max(0, easing - dt); world.gravity = [0, 0, -GRAVITY * (1 - easing / EASE) ** 2]; }
@@ -712,6 +767,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
         cap[o.k] = null;
       }
       if (dt > 0 && !(asleep && mendIn <= 0 && easing <= 0)) stepPhysics(dt); else behind *= 0.95;
+      // (welds seen broken just after everything was put back: made again, taken out of the tale of what has broken, and all given what they first carried once more)
+      if (remend.length && dt > 0) { for (const i of remend.splice(0)) { if (s.reweld(i)) { remended++; const at = s.order.lastIndexOf(i); if (at >= 0) s.order.splice(at, 1); } } wake(); renewing = true; }
       if (renewing && dt > 0 && s.renew()) renewing = false;
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
       if (dt > 0 && mendIn > 0 && (mendIn -= dt) <= 0 && s.rearm(350) > 0) mendIn = 1e-6;
@@ -721,10 +778,12 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
     get asleep() { return asleep; },
     /** The card and the physics: its time for a step (ms), the frame's length (ms), and how far the physics is being held back for it (0 not at all, toward 1). */
-    get card() { return { step: stepMs * slowCard, frame: frameMs, behind, clock: cardClock }; },
+    get card() { return { step: stepMs * slowCard, frame: frameMs, behind, clock: cardClock, every: world.dt, passes: solver.params.iterations, rung, share, best }; },
     get behind() { return behind; },
     /** How many loose pieces have been put to rest by themselves. */
     get abed() { return abedN; },
+    /** How many welds have been made again for being seen broken just after the meadow was put back. */
+    get remended() { return remended; },
     /** Which they are (as the structure numbers its pieces): for looking into it. */
     get resting() { const out = []; for (let k = 0; k < abed.length; k++) if (abed[k]) out.push(ids[k]); return out; },
     /**
@@ -805,6 +864,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
         body.setFixed(true);
       }
       const mended = s.remakeAll();
+      putBackAt = performance.now(); remend.length = 0;
       sortOut(); noBeds();
       for (const C of comps) C.live = false;
       // (the welds are given what they first carried once the physics has taken a step: until then nothing is let go)

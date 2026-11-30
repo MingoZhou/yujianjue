@@ -70,6 +70,14 @@ M turns the sound on and off. Settings (in the title's menu and the pause menu) 
 is and one for how fast the mouse turns the view, both kept from one visit to the next, and puts all of itself back
 as made.
 
+Settings also has Quality: auto, low, medium or high. It is how much of the meadow a machine is given to draw: the
+picture's size and smoothing, how many of the trees' leaves and the blades of grass, how fine the shadows are and
+how often they are made (`src/quality.js`). High is all of it. At auto, which is how it is made, the game finds the
+measure for itself while it loads: it draws some frames at high, times them, and steps down while they take too
+long (under a second on a slow machine). Where that gave less than high it says so once, small, as play begins.
+It can be changed at any time, and changes at once. For looking into it the address can say: `?q=low`, `?q=medium`,
+`?q=high`, and `?qv=leaves:0.5,shadow:2048` to set single things.
+
 ## For agents: read this before changing or publishing it
 
 **Two things the published game has are not in this repo: the wizard, and recordings laid over the sound.**
@@ -121,6 +129,7 @@ Node 20 or later. `dist/` is what is published: `index.html` at its top, every p
 | `src/duel.js`, `src/duel-hud.js`, `src/net.js` | the duel: its rules, both wizards and the rival's mind; what is shown of it; another player over Patch's rooms |
 | `src/wizard.js`, `src/wall.js`, `src/stroke.js` | the figure and how his moves are mixed; the wall of stone; lightning |
 | `src/menu.js`, `src/pads.js`, `src/music.js` | the menus, a controller's marks, the title's music, Gather's choir and Zenith's anthem |
+| `src/quality.js` | the measures of quality (low, medium, high) and what each is made of; `regrade` and `findGrade` in `src/main.js` change it and find it |
 | `src/meadow/world.js`, `src/structures.js` | the meadow, its trees, and the hamlet built piece by piece; `world.dig`, `gash` and `cap` are the ground being dug, a ravine cut and a hilltop taken off; `world.slide` moves what was taken off, as blocks worked out by hand, not by the engine; grass rides them (`PLACE` in `src/grass.js`) |
 | `src/spells.js` | casting; `blast.js`, `hole.js`, `twister.js`, `cleave.js`, `gather.js`, `zenith.js`, `giant.js` are the explosion, the singularity, the tornado, the Cleave, Gather, Zenith, and the Colossus (a twelfth spell, not finished: a giant who brings his staff down; only with `?colossus` in the address) |
 | `src/time.js` | the spell of time: what is written down as the world runs, and how it is put back |
