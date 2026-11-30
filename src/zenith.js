@@ -195,7 +195,7 @@ export function createZenith({ air, world, fx, ruin, scene, fire = null, heard =
   const pools = [], vents = [];
   /** What of a landing is still to be done, a piece a frame. */
   const later = [];
-  let hollow = null, ventT = -1, steamed = false, pin = null, real = 0, pace = 1, t0 = -1, cracked = false, galed = false, whooshed = false, gale = 0, bump = 0;
+  let sounding = false, hollow = null, ventT = -1, steamed = false, pin = null, real = 0, pace = 1, t0 = -1, cracked = false, galed = false, whooshed = false, gale = 0, bump = 0;
   let W = 0, shockR = 0, shockP = 0, browned = 0, lit = 0, trail = 0, fell = 0, flyT = 1, big = 0, seed = 0;
   const C = V(), aim = V(), G = V(), from = V(), head = V(), look = V(0, 0, 1), flat = V(0, 0, 1), side = V(1, 0, 0), tA = V(), tB = V();
   const UP = V(0, 1, 0), seated = V();
@@ -333,7 +333,7 @@ export function createZenith({ air, world, fx, ruin, scene, fire = null, heard =
       who = walker; phase = 'form'; t = 0; held = 0; R = R0; W = R0; big = 0; aim.set(0, -999, 0); browned = 0; lit = 0; seed = Math.random() * 40;
       base = walker.feet.y; high = 0; view.k = 0; cloud.hide();
       sight(); seat(0, true);
-      say('sunForm', { x: C.x, y: C.y, z: C.z });
+      say('sunForm', { x: C.x, y: C.y, z: C.z }); sounding = true;
     },
     /** Held on for another frame. Says true when it has been held as long as it can be, and goes by itself. */
     hold(dt) {
@@ -357,6 +357,8 @@ export function createZenith({ air, world, fx, ruin, scene, fire = null, heard =
     },
     /** All of it gone at once (the meadow is being put back, or time wound back). */
     clear() {
+      // (and whatever of it is still sounding is stopped)
+      if (phase !== 'idle' || sounding) { sounding = false; say('sunClear', {}); }
       if (who && who.aloft != null) { who.aloft = null; who.feet.y = world.ground(who.feet.x, who.feet.z); who.vel.y = 0; who.grounded = true; }
       phase = 'idle'; t = 0; R = 0; W = 0; big = 0; shake = 0; white = 0; fov = 0; kick = 0; shockP = 0; view.k = 0; light.power = 0; sear.on = false; sear.power = 0; sear.noon = 0; nova.on = false; dust.on = false; later.length = 0; pools.length = 0; vents.length = 0; ventT = -1; pace = 1; gale = 0; bump = 0; shell.visible = false; U.uShock.value.w = 0;
       ball.visible = crown.visible = halo.visible = tail.visible = false; cloud.hide();

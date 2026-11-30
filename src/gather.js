@@ -245,6 +245,7 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
   /** How far out a thing is drawn that is so far out in the ball packed tight. */
   const out = (r) => ORB + (r - ORB) * packNow;
   const say = (what, o) => heard?.(what, o);
+  let sounding = false;
 
   /** A place on the ball for the next slab: of a dozen tried, the one furthest from the slabs that lie on its face now. */
   function seat(toward) {
@@ -511,6 +512,7 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
 
     /** Begun: the bead leaves the staff's head. */
     begin(tip, eye) {
+      sounding = true;
       // (a machine that is behind before it is even cast begins with less)
       if (quality === null) q = Math.min(most(), q, frame > 25 ? Math.max(0.35, 1 - (frame - 21) / 16) : 1);
       // (what the last one left lying stays where it lies; only what was still in the air is cleared)
@@ -531,6 +533,8 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
     },
     /** Everything it made is taken away (the meadow is being put back). */
     clear() {
+      // (and whatever of it is still sounding is stopped)
+      if (phase !== 'idle' || sounding) { sounding = false; say('gatherClear', {}); }
       // (what it holds is let go where it is; if it holds nothing, nothing is disturbed)
       if ((phase === 'gather' || phase === 'hush' || phase === 'fall') && stones > 0) ruin?.moonBurst(C, 0);
       phase = 'idle'; for (const s of pool) if (s?.on) s.on = false;
