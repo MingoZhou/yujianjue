@@ -203,6 +203,15 @@ function sayGrade(now) {
   } else if (now - gradeNote.at > 5200) { gradeNote.el.hidden = true; gradeNote.done = true; }
   else if (now - gradeNote.at > 4000) gradeNote.el.classList.remove('on');
 }
+// The frame rate, where Settings has it shown: how many frames there were in the last half second, said twice a second.
+const fps = { el: document.getElementById('fps'), on: false, n: 0, from: 0 };
+function countFrame(now) {
+  if (!fps.on || !fps.el) return;
+  if (!fps.from) { fps.from = now; fps.n = 0; return; }
+  fps.n++;
+  if (now - fps.from >= 500) { fps.el.textContent = `${Math.round((fps.n * 1000) / (now - fps.from))} fps`; fps.from = now; fps.n = 0; }
+}
+function showFps(on) { fps.on = Boolean(on) && !capture; fps.from = 0; if (fps.el) { fps.el.hidden = !fps.on; if (!fps.on) fps.el.textContent = ''; } }
 // And as a second look, in case that could not be done (the window was not being looked at as it loaded) or was wrong: in the first seconds of play, each time the middle frame of fifty is long (under about
 // forty a second) twice running, the measure goes down one; what it comes to is kept for the next visit. Only while
 // the window is being looked at: a window behind another is slowed by the browser, and that is not the machine.
@@ -529,7 +538,7 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); autoGrade(now - last); sayGrade(now); tick((now - last) / 1000); last = now; } : null);
+  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); autoGrade(now - last); sayGrade(now); countFrame(now); tick((now - last) / 1000); last = now; } : null);
 }
 fitView();
 loaded = true;
@@ -613,7 +622,7 @@ if (!capture) {
   // (what is kept from one visit to the next)
   // (`volume`: how loud all of it is, 0 to 1 along its slider, 1 as made. `mouse`: how fast the mouse turns the view,
   // as a part of how it was made, 1 as made)
-  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1, quality: 'auto' };
+  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1, quality: 'auto', fps: false };
   const SET = { ...AS_MADE };
   // The mouse's slider: from a tenth of how it was made to three times it, in steps that are finer below it (a
   // mouse that counts many dots to the inch wants far less; few want more). As made stands near its middle.
@@ -626,6 +635,7 @@ if (!capture) {
   const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['slow', 'gentle', 'as made', 'quick', 'fast'], look0 = input.sensitivity;
   let qualityWas = null;
   const settle = () => {
+    showFps(SET.fps);
     // (the measure of quality: what Settings says; at `auto` the game finds it for itself, and chosen afresh it begins again from all of it)
     if (!grade.fixed && SET.quality !== qualityWas) {
       const first = qualityWas === null; qualityWas = SET.quality;
@@ -691,6 +701,7 @@ if (!capture) {
         music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
         { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
         { do: 'quality', text: 'Quality', value: grade.fixed ? grade.name : GRADES.includes(SET.quality) ? SET.quality : `auto (${grade.name})`, off: grade.fixed },
+        { do: 'fps', text: 'Frame rate', value: SET.fps ? 'shown' : 'hidden' },
         { do: 'mouse', text: 'Mouse sensitivity', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
         dev && { do: 'look', text: 'Looking about', value: LOOKS[SET.look] ?? 'as made' },
         { do: 'padkind', text: 'Controller shown as', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
@@ -740,6 +751,7 @@ if (!capture) {
       else if (act === 'sandbox') { const u = new URL(location.href); u.searchParams.set('sandbox', ''); location.href = u.toString().replace('sandbox=', 'sandbox'); }
       else if (act === 'pick') pickRules(l.rules);
       else if (act === 'sound') { SET.sound = !SET.sound; settle(); menu.draw(); }
+      else if (act === 'fps') { SET.fps = !SET.fps; settle(); menu.draw(); }
       else if (act === 'quality') { const all = ['auto', ...GRADES.slice().reverse()]; SET.quality = all[(all.indexOf(SET.quality) + 1) % all.length]; settle(); menu.draw(); }
       else if (act === 'music') { SET.music = !SET.music; settle(); menu.draw(); }
       else if (act === 'volume') { const v = Math.min(1, Math.max(0, Math.round((l.to !== undefined ? l.to : SET.volume + 0.05 * l.by) * 20) / 20)); if (v !== SET.volume) { SET.volume = v; settle(); menu.draw(); } }

@@ -78,6 +78,9 @@ long (under a second on a slow machine). Where that gave less than high it says 
 It can be changed at any time, and changes at once. For looking into it the address can say: `?q=low`, `?q=medium`,
 `?q=high`, and `?qv=leaves:0.5,shadow:2048` to set single things.
 
+And Settings has Frame rate: shown, a small count of the frames in a second stands in the corner under Reset. As made
+it is hidden.
+
 ## For agents: read this before changing or publishing it
 
 **Two things the published game has are not in this repo: the wizard, and recordings laid over the sound.**
