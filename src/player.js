@@ -18,6 +18,8 @@ export class Walker {
     // A duel's way of moving, if there is one (duel.js, RULES.move): a jump whose height is held, and another in the air.
     // `hang`: carried by something else, he neither rises nor falls of himself. `steps`: jumps made in the air.
     this.kit = null; this.hang = false; this.asked = 0; this.spare = 0; this.steps = 0;
+    // Held in the air by a spell (zenith.js): their feet are at this height, and they neither jump nor fall. null: not held.
+    this.aloft = null;
   }
 
   /** Carried so far over the ground by something other than his own feet (a gust): in short steps, kept out of trunks, stones and what is built at each, and inside the meadow. */
@@ -59,7 +61,8 @@ export class Walker {
     { const dx = f.x - w.home[0], dz = f.z - w.home[1], d = Math.hypot(dx, dz); if (d > w.edge) { f.x = w.home[0] + (dx / d) * w.edge; f.z = w.home[1] + (dz / d) * w.edge; } }
     // the ground, and leaving it
     const g = (w.walk ?? w.ground)(f.x, f.z, f.y), kit = this.kit;
-    if (!kit) {
+    if (this.aloft != null) { f.y = Math.max(g, this.aloft); this.vel.y = 0; this.grounded = false; this.air += dt; }
+    else if (!kit) {
       if (this.grounded) {
         if (inp.jump) { this.vel.y = 4.6; this.grounded = false; this.air = 0; } else f.y = g;
       }

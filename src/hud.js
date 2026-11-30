@@ -43,6 +43,10 @@ const EMBLEMS = {
   // a cut across the disc: one thin line, tapering to points, and the disc moved a little along it
   cleave: [{ d: 'M-10.4 7.4 L10.4 -7.4', thin: true }, { d: 'M-8.6 5.2 Q0 0.6 8.6 -5.8 Q0 -0.6 -8.6 5.2 Z', fill: true }],
   // a ball in the sky, and what is going up to it
+  zenith: [
+    { d: 'M0-5.2A5.2 5.2 0 1 1 0 5.2A5.2 5.2 0 1 1 0-5.2Z', fill: true },
+    { d: 'M0-11.5L1.6-7.2L-1.6-7.2ZM0 11.5L1.6 7.2L-1.6 7.2ZM11.5 0L7.2 1.6L7.2-1.6ZM-11.5 0L-7.2 1.6L-7.2-1.6ZM8.1-8.1L6.2-4L4-6.2ZM-8.1 8.1L-6.2 4L-4 6.2ZM8.1 8.1L4 6.2L6.2 4ZM-8.1-8.1L-4-6.2L-6.2-4Z', fill: true },
+  ],
   gather: [
     { d: 'M0 -9.4 A5.4 5.4 0 1 1 0 1.4 A5.4 5.4 0 1 1 0 -9.4 Z', dark: true },
     { d: 'M-6.4 9.4 L-4.6 6.8 M-1.2 9.6 L-0.6 5.2 M4.2 9.4 L3.2 6.4 M7.8 8.6 L6 5.6', thin: true },
@@ -80,7 +84,7 @@ export function spellBar(box, spells, art = 'ui/') {
     img.addEventListener('error', () => img.remove());
     img.src = `${art}${i + 1}.webp`;
     it.appendChild(img);
-    const key = document.createElement('i'); key.textContent = i + 1; it.appendChild(key);
+    const key = document.createElement('i'); key.textContent = i === 10 ? '-' : i === 11 ? '=' : i + 1; it.appendChild(key);
     row.appendChild(it);
     return it;
   });

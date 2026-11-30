@@ -329,6 +329,10 @@ export class Body {
   get angularVelocity(): Vec3 {
     return this.world.stateOf(this, B_ANGVEL, 3) as Vec3;
   }
+  /** `position` and `rotation`, written into arrays the caller keeps (3 numbers from `p`, 4 from `q`): nothing is made to hold them. */
+  poseInto(pos: { [i: number]: number }, p: number, rot: { [i: number]: number }, q: number): void {
+    this.world.poseInto(this, pos, p, rot, q);
+  }
 
   /**
    * Move it, turn it or set it moving (from the next step). What's left out keeps its value
@@ -1342,6 +1346,19 @@ export class World {
       this.snapshot.set(data.subarray(k * BODY_FLOATS, (k + 1) * BODY_FLOATS), index * BODY_FLOATS);
       this.readAt[index] = writes;
     });
+  }
+
+  /** @internal A body's place and turn, as `stateOf` gives them, written where the caller says. */
+  poseInto(body: Body, pos: { [i: number]: number }, p: number, rot: { [i: number]: number }, q: number): void {
+    if (this.readAt[body.index] >= body.written) {
+      const s = this.snapshot, a = body.index * BODY_FLOATS + B_POS, b = body.index * BODY_FLOATS + B_ROT;
+      pos[p] = s[a]; pos[p + 1] = s[a + 1]; pos[p + 2] = s[a + 2];
+      rot[q] = s[b]; rot[q + 1] = s[b + 1]; rot[q + 2] = s[b + 2]; rot[q + 3] = s[b + 3];
+      return;
+    }
+    const { position, rotation } = body.state;
+    pos[p] = position[0]; pos[p + 1] = position[1]; pos[p + 2] = position[2];
+    rot[q] = rotation[0]; rot[q + 1] = rotation[1]; rot[q + 2] = rotation[2]; rot[q + 3] = rotation[3];
   }
 
   /** @internal A body's state: from the last readback, unless it was written since. */

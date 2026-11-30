@@ -88,7 +88,7 @@ export function createFlames(air, cap = 2800) {
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false; mesh.renderOrder = 6;
-  const P = new Float32Array(cap * 4), S = new Float32Array(cap * 4), key = new Float32Array(cap), order = new Uint16Array(cap);
+  const P = new Float32Array(cap * 4), S = new Float32Array(cap * 4), key = new Float32Array(cap), keyBits = new Uint32Array(key.buffer), packed = new Float64Array(cap);
   let n = 0, tongueCount = 0;
 
   // --- seen from near: flames with body ---
@@ -202,15 +202,18 @@ export function createFlames(air, cap = 2800) {
     /** A card of fire: its foot, how strongly it burns (0 to 1), half its width, its height, and a number of its own. */
     add(x, y, z, heat, half, tall, seed, onGround = 0) {
       if (n >= cap) return;
-      P.set([x, y, z, heat], n * 4); S.set([half, tall, seed, onGround], n * 4); n++;
+      const o = n * 4;
+      P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = heat; S[o] = half; S[o + 1] = tall; S[o + 2] = seed; S[o + 3] = onGround; n++;
     },
     /** Hands what was added to the card, the farthest first. */
     end(eye) {
       if (api.extra) { api.add(api.extra[0], api.extra[1], api.extra[2], 0.3, 0.3, 0.3, 0.5); api.extra = null; }
       tongueCount = fill(eye);
-      for (let i = 0; i < n; i++) { key[i] = (P[i * 4] - eye.x) ** 2 + (P[i * 4 + 2] - eye.z) ** 2; order[i] = i; }
-      const sorted = order.subarray(0, n).sort((a, b) => key[b] - key[a]);
-      for (let k = 0; k < n; k++) { const i = sorted[k] * 4; iP.array.set(P.subarray(i, i + 4), k * 4); iS.array.set(S.subarray(i, i + 4), k * 4); }
+      // (the farthest first, and of two as far as each other the one added first: each card's distance and its
+      // number are packed into one number, far ones small, and the numbers put in order as numbers are)
+      for (let i = 0; i < n; i++) { key[i] = (P[i * 4] - eye.x) ** 2 + (P[i * 4 + 2] - eye.z) ** 2; packed[i] = (4294967295 - keyBits[i]) * 65536 + i; }
+      const sorted = packed.subarray(0, n).sort(), A = iP.array, B = iS.array;
+      for (let k = 0; k < n; k++) { const i = (sorted[k] % 65536) * 4, o = k * 4; A[o] = P[i]; A[o + 1] = P[i + 1]; A[o + 2] = P[i + 2]; A[o + 3] = P[i + 3]; B[o] = S[i]; B[o + 1] = S[i + 1]; B[o + 2] = S[i + 2]; B[o + 3] = S[i + 3]; }
       for (const at of [iP, iS]) { at.clearUpdateRanges?.(); at.addUpdateRange?.(0, n * 4); at.needsUpdate = true; }
       g.instanceCount = n;
     },

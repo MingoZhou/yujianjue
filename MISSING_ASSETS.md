@@ -7,7 +7,7 @@ the first spells still sound, more plainly, and what came later is silent). Both
 | | Without it | To get it |
 | --- | --- | --- |
 | The wizard and his moves (`public/people/`) | No duel, no menu: the page opens as the sandbox and says so at the foot of its first screen | The person signs in to Mixamo and downloads 17 files; then one Blender command. [The wizard](#the-wizard), below |
-| 68 recordings (`public/audio/`) | The first spells, footsteps and the meadow are only their part made in code; the Cleave, Gather's effects, a duel's sounds and the menus' are silent | `node tools/sounds.mjs fetch` (about 900 MB down, 10 MB kept). [The recordings](#the-recordings), below |
+| 68 recordings (`public/audio/`) | The first spells, footsteps and the meadow are only their part made in code; the Cleave, Gather's and Zenith's effects, a duel's sounds and the menus' are silent | `node tools/sounds.mjs fetch` (about 900 MB down, 10 MB kept). [The recordings](#the-recordings), below |
 
 Rules for both: they are **not in this repo** and `.gitignore` keeps them out; **never commit them** to a repo other
 people can read, and never upload them anywhere as files of their own; a game you publish **may** contain them.
@@ -69,15 +69,15 @@ black hole, time stopped and wound back), footsteps and the meadow's own air eac
 this repo, and five footsteps on grass that are CC0 are in `public/sfx`. So a copy of this repo sounds, with nothing
 added, in those.
 
-What came later has no part made in code and is silent without the recordings: the Cleave, Gather's effects (its
-choir is music, and is here), a duel's lightning, ward, wall of stone and hits, and the menus' sounds.
+What came later has no part made in code and is silent without the recordings: the Cleave, Gather's and Zenith's effects (their
+music is music, and is here), a duel's lightning, ward, wall of stone and hits, and the menus' sounds.
 
 The published game also lays **68 recordings** over those parts, cut into the 105 small files listed below. They come
 from the Sonniss GDC Game Audio Bundles. Their licence (https://sonniss.com/gdc-bundle-license/) lets anyone use them in
 a game, free, with no credit needed, but does not let anyone pass the recordings on as files. Say in your game's
 credits that its sound uses Sonniss recordings, and don't call its sound CC0 or CC BY.
 
-The music is not one of them: the title's three pieces and Gather's choir are CC BY 4.0, are in this repo
+The music is not one of them: the title's three pieces, Gather's choir and Zenith's anthem are CC BY 4.0, are in this repo
 (`public/music`), and are credited in `public/CREDITS.md`.
 
 ### Getting them

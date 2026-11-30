@@ -11,6 +11,8 @@
 //   Explosion  gathered: held for some seconds until it goes by itself (blast.js). Let go sooner and it comes to nothing.
 //   Gather  held: a dark bead goes up before the sun, and for as long as the button is down the meadow goes up to it and is
 //           made into a ball (gather.js); let go, the ball falls.
+//   Zenith  held: a sun grows over the staff, then whoever cast it is carried into the sky and it swells over them
+//           (zenith.js); let go, it is thrown at where they look.
 //   Cleave  drawn: held while the staff is swept across what is to be cut, let go to cut it (cleave.js): a line, a
 //           frozen instant, and everything it crossed comes apart along it.
 // Every spell is a light, and where a poured one works it draws its seal on the ground.
@@ -29,22 +31,23 @@ export const SPELLS = [
   { key: 'time', name: 'Time', colour: '#ffd98a', pour: false, sides: 12 },
   { key: 'cleave', name: 'Cleave', colour: '#fff1c9', pour: false, sides: 2 },
   { key: 'gather', name: 'Gather', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true },
+  { key: 'zenith', name: 'Zenith', colour: '#ffb42a', pour: false, sides: 6, sandbox: true },
   { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true },
 ].filter((s) => s.key !== 'colossus' || COLOSSUS);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, camera, walker, dom, onSelect }) {
+export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom, onSelect }) {
   const U = air.uniforms, rnd = fx.rnd, cols = SPELLS.map((s) => new THREE.Color(s.colour));
   const dir = V(0, 0, -1), tip = V(0, 0, 0), tmp = V(0, 0, 0), flat = V(0, 0, 0);
   const bolts = [], gusts = [], flash = { x: 0, y: -999, z: 0, power: 0, r: 1, c: [1, 1, 1] }, shock = { x: 0, z: 0, r: 1, power: 0 };
   let aimed = null, origin = null;
-  let selected = 0, down = false, hold = 0, sealPower = 0, cooldown = 0, kick = 0, beamPower = 0, beamKind = 'frost', channel = false, tether = false, leash = false, moon = false;
+  let selected = 0, down = false, hold = 0, sealPower = 0, cooldown = 0, kick = 0, beamPower = 0, beamKind = 'frost', channel = false, tether = false, leash = false, moon = false, noon = false;
   const beamTo = V(0, 0, -1);
-  const select = (i) => { if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } if (moon) { moon = false; gather.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; onSelect?.(selected); };
+  const select = (i) => { if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } if (moon) { moon = false; gather.release(); } if (noon) { noon = false; zenith.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; onSelect?.(selected); };
   if (dom) {
     dom.addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === dom) down = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) down = false; });
-    addEventListener('keydown', (e) => { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(e.code); if (n >= 0 && n < SPELLS.length) select(n); });
+    addEventListener('keydown', (e) => { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(e.code); if (n >= 0 && n < SPELLS.length) select(n); });
     dom.addEventListener('wheel', (e) => select(selected + Math.sign(e.deltaY)));
   }
   let lit = false;
@@ -114,10 +117,10 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
     from(v) { origin = v ? (origin ?? new THREE.Vector3()).copy(v) : null; },
     get busy() { return bolts.length + gusts.length; },
     /** Whatever is being cast or is in the air comes to nothing (the world is being put back). */
-    reset() { bolts.length = 0; gusts.length = 0; if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } moon = false; gather?.clear(); cleave?.clear(); giant?.clear(); down = false; hold = 0; cooldown = 0.4; flash.power = 0; shock.power = 0; },
+    reset() { bolts.length = 0; gusts.length = 0; if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } moon = false; gather?.clear(); noon = false; zenith?.clear(); cleave?.clear(); giant?.clear(); down = false; hold = 0; cooldown = 0.4; flash.power = 0; shock.power = 0; },
     /** How bright the last burst still is to the eye, 0 to 1. */
     get glare() { return flash.power * flash.power * Math.max(0, 1 - Math.hypot(flash.x - camera.position.x, flash.z - camera.position.z) / 50); },
-    blast, hole, twister, cleave, giant, gather,
+    blast, hole, twister, cleave, giant, gather, zenith,
     update(dt, realDt = dt) {
       const spell = SPELLS[selected], col = cols[selected];
       camera.getWorldDirection(dir);
@@ -137,7 +140,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
         // Time: pressed it stops, held it is wound back, pressed again it is let go (time.js)
         time?.hold(down, realDt, walker.feet, tip);
         // (a bolt or a gust that was on its way when time was wound back is unmade)
-        if (time?.phase === 'back') { bolts.length = 0; gusts.length = 0; gather?.clear(); }
+        if (time?.phase === 'back') { bolts.length = 0; gusts.length = 0; gather?.clear(); noon = false; zenith?.clear(); }
         hold = 0;
         // (the seal another spell left on the ground would stand there for as long as time did: it goes out)
         if (time && time.phase !== 'idle') { power = 1.6 + 0.5 * time.back; circle = 1; sealPower = Math.max(0, sealPower - realDt * 2.5); }
@@ -175,6 +178,19 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
         if (giant.aiming) { target = giant.aim; seal = 0.4 + 0.6 * giant.charge; U.uSeal.value.z = 5.5; }
         if (giant.kick > 1.5) { kick = 1.7; cooldown = 3.2; }
         if (giant.phase === 'strike') { power = 2.6; circle = 1; }
+        hold = 0;
+      } else if (spell.key === 'zenith' && zenith) {
+        // Zenith: held, a sun grows over the staff and they are carried up with it; let go, it is thrown where they look (zenith.js)
+        if (down && cooldown <= 0 && (noon || !zenith.busy)) {
+          if (!noon) { noon = true; zenith.begin(walker); }
+          if (zenith.hold(dt)) { zenith.release(); noon = false; cooldown = 3; }
+        } else if (noon) { noon = false; zenith.release(); cooldown = 3; }
+        if (noon) {
+          const h = zenith.heat; power = 1.4 + 1.5 * h + 0.25 * Math.sin(U.uNow.value * 23); circle = 0.3 + 0.7 * h;
+          // (its circle is on the ground where it will go, as wide as what it will burn)
+          if (zenith.aiming) { target = zenith.aim; seal = 0.45 + 0.55 * h; U.uSeal.value.z = zenith.reach; }
+        }
+        if (zenith.kick > 0) kick = Math.max(kick, 1.7 * zenith.kick);
         hold = 0;
       } else if (spell.key === 'gather' && gather) {
         // Gather: held, the meadow goes up to the bead before the sun; let go, what it has made falls (gather.js)
@@ -378,8 +394,9 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
       giant?.update(realDt);
       hole.update(dt, realDt, camera.position);
       gather?.update(dt, realDt, camera);
+      zenith?.update(dt, realDt, camera);
       twister.update(dt, realDt, camera.position);
-      const hl = hole.light.power >= twister.light.power ? hole.light : twister.light, bl0 = blast.light.power >= hl.power ? blast.light : hl, bl = gather && gather.light.power > bl0.power ? gather.light : bl0;
+      const hl = hole.light.power >= twister.light.power ? hole.light : twister.light, bl0 = blast.light.power >= hl.power ? blast.light : hl, bl1 = gather && gather.light.power > bl0.power ? gather.light : bl0, bl = zenith && zenith.light.power > bl1.power ? zenith.light : bl1;
       if (bl.power > flash.power * flash.power) lamp(1, bl.x, bl.y, bl.z, bl.r, bl.c, bl.power); else lamp(1, flash.x, flash.y, flash.z, flash.r, flash.c, flash.power * flash.power);
       const [ground, tree] = fire.lamps();
       lamp(2, ground.x, ground.y, ground.z, 15, [2.2, 0.85, 0.2], ground.power);

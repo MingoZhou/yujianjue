@@ -450,7 +450,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     for (let k = 0; k < ids.length; k++) {
       const piece = s.pieces[ids[k]];
       // (while time is gone back over they are drawn where they were, which the spell of time has written here)
-      if (!replay) { const body = s.bodies[ids[k]], own = cap[k]; pos.set(own ? own.p : body ? body.position : piece.pos, k * 3); rot.set(own ? own.q : body ? body.rotation : piece.rot, k * 4); }
+      // (a body's own place and turn are read straight into these, with nothing made to carry them: there may be thousands, every frame)
+      if (!replay) { const body = s.bodies[ids[k]], own = cap[k]; if (!own && body) body.poseInto(pos, k * 3, rot, k * 4); else { pos.set(own ? own.p : piece.pos, k * 3); rot.set(own ? own.q : piece.rot, k * 4); } }
       if (partOfK[k]) continue;
       // (most of them stand still: only one that has moved since it was last drawn is drawn again, and only that stretch of them is sent to the card)
       const p3 = k * 3, q4 = k * 4;
@@ -556,6 +557,37 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     rouse((x0 + x1) / 2, -(z0 + z1) / 2, null, Math.max(x1 - x0, z1 - z0) / 2 + 2);
   };
   meadow.onDig = relay;
+  // The same, not all in one frame: a square of the physics' ground at a time (each made whole as it is come to:
+  // taken down, what was mortared to it let go, and its tiles laid), so many milliseconds of it a frame, until it
+  // is done. For a great hole dug in an instant that is seen through frames the world all but stands still for.
+  const relayQ = [];
+  const relayLand = (L, small, done) => {
+    let moved = false;
+    for (let z = L.z0; z <= L.z1 + 1e-6 && !moved; z += 0.5) for (let x = L.x0; x <= L.x1 + 1e-6; x += 0.5) if (Math.abs(meadow.dugAt(x, z)) > 0.05) { moved = true; break; }
+    if (moved !== L.down) { L.down = moved; if (moved) L.body.setCollisionGroups(0, 0); else L.body.setCollisionGroups(L.group, L.mask); }
+    if (moved) for (const wi of s.weldsOf[L.i]) { if (!s.joints[wi]) continue; const w = s.welds[wi], o = w.a === L.i ? w.b : w.a, pc = s.pieces[o]; if (meadow.dugAt(pc.pos[0], -pc.pos[1]) < -0.12) s.release(o); }
+    for (let j = Math.floor(L.z0 / CELL); j * CELL < L.z1; j++) for (let i = Math.floor(L.x0 / CELL); i * CELL < L.x1; i++) {
+      const key = i + ',' + j;
+      if (done.has(key)) continue;
+      const old = laid.get(key); if (old) { for (const b of old) b.remove(); tiles -= old.length; laid.delete(key); }
+      if (!lands.some((M) => M.down && M.x1 > i * CELL && M.x0 < (i + 1) * CELL && M.z1 > j * CELL && M.z0 < (j + 1) * CELL)) continue;
+      const list = [];
+      layGround(list, i * CELL, (i + 1) * CELL, j * CELL, (j + 1) * CELL, tiles > TILES * 0.75 ? Math.max(small, 2) : small);
+      if (list.length) laid.set(key, list);
+      done.add(key);
+    }
+  };
+  const relayWork = (ms) => {
+    const t0 = performance.now();
+    while (relayQ.length) {
+      const job = relayQ[0], [x0, z0, x1, z1] = job.box;
+      if (!job.near) { wake(); job.near = lands.filter((L) => L.x1 > x0 && L.x0 < x1 && L.z1 > z0 && L.z0 < z1); job.done = new Set(); }
+      while (job.k < job.near.length) { relayLand(job.near[job.k++], job.coarse, job.done); if (performance.now() - t0 > ms) return; }
+      rouse((x0 + x1) / 2, -(z0 + z1) / 2, null, Math.max(x1 - x0, z1 - z0) / 2 + 2);
+      relayQ.shift();
+    }
+  };
+  meadow.onDigSoon = (box, coarse = SMALL) => { relayQ.push({ box, coarse, near: null, k: 0, done: null }); };
   // (a tree that stood on a top the Cleave took off the land has nothing under it: it comes down as logs, going the way the top goes)
   meadow.onCap = (inCap, way) => { for (const g of groves) if (g.state === 'stand' && inCap(g.x0, g.z0)) toLogs(g, () => [way.x * 3, -way.z * 3, 1 + Math.random()]); };
 
@@ -583,6 +615,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     /** How many blocks have moved more than half a metre from where they were built. */
     get fallen() { let f = 0; for (let k = 0; k < ids.length; k++) { const a = s.pieces[ids[k]].pos; if (Math.hypot(pos[k * 3] - a[0], pos[k * 3 + 1] - a[1], pos[k * 3 + 2] - a[2]) > 0.5) f++; } return f; },
     update(dt) {
+      if (relayQ.length) relayWork(2.5);
       if (replay) { draw(); for (const g of groves) { if (g.state !== 'stand' && g.state !== 'logs') follow(g); show(g); } if (stirred) { PT.tex.needsUpdate = true; stirred = false; } return; }
       if (easing > 0) { easing = Math.max(0, easing - dt); world.gravity = [0, 0, -GRAVITY * (1 - easing / EASE) ** 2]; }
       // (what a singularity held is given back to the physics, so many a frame: let go first, then set moving, as letting go stills a body)
@@ -666,6 +699,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
      * things came to be as they are: it is all simply put back.)
      */
     reset() {
+      relayQ.length = 0;
       wake();
       outgoing.length = 0; holeAt = null; holeFar = Infinity; moonFar = null; moonWant.clear(); hung.length = 0;
       easing = 0; mendIn = 0; world.gravity = [0, 0, -GRAVITY];

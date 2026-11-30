@@ -11,9 +11,10 @@ others keeps its own licence, as the table says. The world is drawn by code in `
 | three-avbd | `vendor/three-avbd` | Steven Bobyn, MIT, at the commit named in its `VENDOR.md`, one kernel changed; third parties in its `THIRD_PARTY_NOTICES.md` |
 | How things are built to break | `src/physics/` | Patch's destruction block, MIT |
 | Five footsteps on grass | `public/sfx/step1.ogg` to `step5.ogg` | Kenney's Impact Sounds, CC0 1.0 (`public/LICENSES/CC0-1.0.txt`) |
-| Eight spell medallions | `public/ui/1.webp` to `8.webp` | Made for this game with an image model (Nano Banana 2.1), from Patch's direction and the game's cover; no other source |
-| The ninth and tenth medallions | `public/ui/9.webp`, `10.webp` | Made for this game with an image model (GPT Image 2.6), from three of the first eight and Patch's direction; no other source |
+| Seven spell medallions | `public/ui/1.webp` to `4.webp`, `6.webp` to `8.webp` | Made for this game with an image model (Nano Banana 2.1), from Patch's direction and the game's cover; no other source |
+| The fifth (painted again), ninth, tenth and eleventh medallions | `public/ui/5.webp`, `9.webp`, `10.webp`, `11.webp` | Made for this game with an image model (GPT Image 2.6), from three of the first eight and Patch's direction; no other source |
 | Gather's music | `public/music/agnus-dei-x.ogg` | "Agnus Dei X" by Kevin MacLeod, CC BY 4.0 (credit in `public/CREDITS.md`) |
+| Zenith's music | `public/music/fate-and-fortune.ogg` | 'Fate and Fortune' by Scott Buckley, CC BY 4.0, its closing passage (credit in `public/CREDITS.md`) |
 | Sound made in code | `src/sound.js` | Patch, the Patch licence |
 | Recordings laid over it in the published game | not in the repo | Sonniss GDC Game Audio Bundles, their own licence; see `MISSING_ASSETS.md` |
 

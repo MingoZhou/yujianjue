@@ -491,12 +491,16 @@ export async function createWorld({ air, scene, say, turn }) {
   );
 
   // ============================================================================================================= water
+  // Where the water has been boiled away, and how far (0 to 1): a picture of the meadow as the ground's state is,
+  // read by the water only. (It is not the ground's `burnt`: a bolt of fire that lands in the pond does not dry it.)
+  const BOIL = 256, boilMap = new Uint8Array(BOIL * BOIL), boilTex = new THREE.DataTexture(boilMap, BOIL, BOIL, THREE.RedFormat, THREE.UnsignedByteType);
+  boilTex.magFilter = boilTex.minFilter = THREE.LinearFilter; boilTex.needsUpdate = true;
   {
     const water = new THREE.Mesh(new THREE.CircleGeometry(190, 96).rotateX(-Math.PI / 2).translate(0, WATER, 0), new THREE.ShaderMaterial({
-      uniforms: { ...Object.fromEntries(Object.keys(U).map((k) => [k, U[k]])), uDeep: { value: C('#2a78a4') }, uShallow: { value: C('#6fd0c4') }, uSkyLow: { value: C('#b9e2ff') }, uSkyHigh: { value: C('#3f86ea') } },
+      uniforms: { ...Object.fromEntries(Object.keys(U).map((k) => [k, U[k]])), uDeep: { value: C('#2a78a4') }, uShallow: { value: C('#6fd0c4') }, uSkyLow: { value: C('#b9e2ff') }, uSkyHigh: { value: C('#3f86ea') }, tBoil: { value: boilTex }, uBoilDrop: { value: 1.3 } },
       vertexShader: /* glsl */ `varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: AIR + GROUND + /* glsl */ `
-        varying vec3 vWorld; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSkyLow; uniform vec3 uSkyHigh;
+        varying vec3 vWorld; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSkyLow; uniform vec3 uSkyHigh; uniform sampler2D tBoil; uniform float uBoilDrop;
         // Cracks in ice: long and nearly straight, running a few ways, each there for a stretch and then not, some
         // broad and some no more than a hair.
         float cracks(vec2 p) {
@@ -515,6 +519,10 @@ export async function createWorld({ air, scene, say, turn }) {
         void main() {
           vec2 xz = vWorld.xz;
           float depth = vWorld.y - texture2D(tHeight, mapUv(xz)).r;
+          // (boiled away: it stands lower by more than it is deep anywhere, so none of it is left; at the edge of
+          // what was boiled, where less of it went, the shallows go first)
+          float gone = texture2D(tBoil, mapUv(xz)).r;
+          if (gone > 0.01) depth -= gone * uBoilDrop;
           if (depth < -0.02) discard;
           vec4 st = stateAt(xz);
           vec3 V = normalize(cameraPosition - vWorld);
@@ -887,29 +895,58 @@ export async function createWorld({ air, scene, say, turn }) {
      * a lip of earth thrown up round it and streaks of it flung further. No two are the same shape. Nothing grows in
      * it. It is put back with the rest (`unbare`), last dug first.
      */
-    dig(x, z, r, depth, { lip = 0.17 * depth, rays = 1, spread = 2.4, later = false } = {}) {
+    /** The shape of a hole that `dig` would dig, worked out ahead of it: everything about each place in it that does
+     *  not depend on how the ground lies when it is dug (which is most of what digging costs). `work(ms)` does so many
+     *  milliseconds more of it and says whether it is finished; `dig`, handed it, has then only to write it down. */
+    digPlan(x, z, r, depth, { lip = 0.17 * depth, rays = 1, spread = 2.4 } = {}) {
+      const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN), far = r * spread, sd = x * 0.37 + z * 0.73;
+      const j0 = Math.max(0, at(z - far, MAP.z0)), j1 = Math.min(DN - 1, at(z + far, MAP.z0)), i0 = Math.max(0, at(x - far, MAP.x0)), i1 = Math.min(DN - 1, at(x + far, MAP.x0)), w = Math.max(0, i1 - i0 + 1), n = w * Math.max(0, j1 - j0 + 1);
+      const plan = { x, z, r, depth, lip, rays, spread, far, i0, i1, j0, j1, w, row: j0, done: n === 0, U: new Float64Array(n), A1: new Float64Array(n), A2: new Float64Array(n), B: new Float64Array(n), C: new Float64Array(n), G: new Float64Array(n),
+        work(ms = Infinity) {
+          const t0 = performance.now(), { U: PU, A1, A2, B, C, G } = plan;
+          for (; plan.row <= j1; plan.row++) {
+            if (ms !== Infinity && performance.now() - t0 > ms) return false;
+            const j = plan.row;
+            for (let i = i0; i <= i1; i++) {
+              const q = (j - j0) * w + (i - i0), px = MAP.x0 + (i + 0.5) * DCELL, pz = MAP.z0 + (j + 0.5) * DCELL, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz);
+              if (d > far) { PU[q] = -1; continue; }
+              const ax = dx / (d || 1), az = dz / (d || 1);
+              // (its edge is not a circle: it wanders in and out as it goes round)
+              const wob = 1 + 0.2 * (noise(ax * 1.6 + sd, az * 1.6 - sd) - 0.5) + 0.1 * (noise(ax * 4.3 - sd, az * 4.3 + sd) - 0.5), u = d / (r * wob);
+              PU[q] = u;
+              // (the bowl: steep under its edge, and its floor not level)
+              if (u < 1) { A1[q] = 1 - u ** 2.4; A2[q] = 0.9 + 0.2 * noise(px * 0.4 + 7, pz * 0.4); B[q] = 0.16 * (noise(px * 1.1, pz * 1.1 + 3) - 0.5) * (1 - u); }
+              // (the lip: a bank just outside the edge, higher in some places than others; beyond it a thin litter of earth, and streaks of what was flung furthest)
+              const bank = 0.65 + 0.7 * noise(ax * 2.2 + sd * 2, az * 2.2 + 9), ray = sstep(0.5, 0.74, noise(ax * 9 + sd, az * 9 - 5)) * sstep(2.35, 1.3, u) * sstep(1.0, 1.25, u);
+              C[q] = lip * Math.exp(-(((u - 1.12) / 0.2) ** 2)) * bank + 0.05 * sstep(1.9, 1.15, u) * sstep(0.95, 1.1, u) + rays * 0.08 * ray * (0.5 + noise(px * 2.3, pz * 2.3));
+              // (and how much of the turf is gone: all of it in the bowl and on the bank, less and less beyond, and along the streaks)
+              G[q] = Math.max(sstep(1.62, 1.22, u + 0.34 * (noise(px * 0.8 + 11, pz * 0.8) - 0.5)), 0.9 * ray);
+            }
+          }
+          plan.done = true;
+          return true;
+        } };
+      return plan;
+    },
+    dig(x, z, r, depth, { lip = 0.17 * depth, rays = 1, spread = 2.4, later = false, plan = null } = {}) {
       if (caps.length) capBite(x, z, r);
       // (`spread`: how far out, in radii, anything is changed. A hole with no lip and nothing flung needs less than a crater does, and costs less.
-      // `later`: whoever keeps the physics' ground is not told now, which is most of what a hole costs: the stretch is kept in `dugLater` for `tellDug`)
-      const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN), far = r * spread, sd = x * 0.37 + z * 0.73;
+      // `later`: whoever keeps the physics' ground is not told now, which is most of what a hole costs: the stretch is kept in `dugLater` for `tellDug`.
+      // `plan`: its shape, worked out ahead (`digPlan`, with the same numbers): used if it is of this very hole, and finished here if it was not)
+      if (!plan || plan.x !== x || plan.z !== z || plan.r !== r || plan.depth !== depth || plan.lip !== lip || plan.rays !== rays || plan.spread !== spread) plan = world_.digPlan(x, z, r, depth, { lip, rays, spread });
+      if (!plan.done) plan.work();
+      const far = r * spread, { U: PU, A1, A2, B, C, G, i0, i1, j0, j1, w } = plan;
       const kept = { k: [], was: [], dug: { c: [], was: [], bare: [] }, box: [x - far, z - far, x + far, z + far] };
       (kindMap.bares ??= []).push(kept);
       // (no deeper than a little way into the water under the meadow)
       const room = ground(x, z) - (WATER - SUNK + 0.1), deep = Math.min(depth, Math.max(0.4, room * 0.94)), k0 = deep / depth;
-      for (let j = Math.max(0, at(z - far, MAP.z0)); j <= Math.min(DN - 1, at(z + far, MAP.z0)); j++) for (let i = Math.max(0, at(x - far, MAP.x0)); i <= Math.min(DN - 1, at(x + far, MAP.x0)); i++) {
-        const px = MAP.x0 + (i + 0.5) * DCELL, pz = MAP.z0 + (j + 0.5) * DCELL, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz);
-        if (d > far) continue;
-        const ax = dx / (d || 1), az = dz / (d || 1);
-        // (its edge is not a circle: it wanders in and out as it goes round)
-        const wob = 1 + 0.2 * (noise(ax * 1.6 + sd, az * 1.6 - sd) - 0.5) + 0.1 * (noise(ax * 4.3 - sd, az * 4.3 + sd) - 0.5), u = d / (r * wob);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = (j - j0) * w + (i - i0), u = PU[q];
+        if (u < 0) continue;
         let dl = 0;
-        // (the bowl: steep under its edge, and its floor not level)
-        if (u < 1) dl -= deep * (1 - u ** 2.4) * (0.9 + 0.2 * noise(px * 0.4 + 7, pz * 0.4)) + 0.16 * (noise(px * 1.1, pz * 1.1 + 3) - 0.5) * (1 - u);
-        // (the lip: a bank just outside the edge, higher in some places than others; beyond it a thin litter of earth, and streaks of what was flung furthest)
-        const bank = 0.65 + 0.7 * noise(ax * 2.2 + sd * 2, az * 2.2 + 9), ray = sstep(0.5, 0.74, noise(ax * 9 + sd, az * 9 - 5)) * sstep(2.35, 1.3, u) * sstep(1.0, 1.25, u);
-        dl += k0 * (lip * Math.exp(-(((u - 1.12) / 0.2) ** 2)) * bank + 0.05 * sstep(1.9, 1.15, u) * sstep(0.95, 1.1, u) + rays * 0.08 * ray * (0.5 + noise(px * 2.3, pz * 2.3)));
-        // (and how much of the turf is gone: all of it in the bowl and on the bank, less and less beyond, and along the streaks)
-        const gone = Math.max(sstep(1.62, 1.22, u + 0.34 * (noise(px * 0.8 + 11, pz * 0.8) - 0.5)), 0.9 * ray);
+        if (u < 1) dl -= deep * A1[q] * A2[q] + B[q];
+        dl += k0 * C[q];
+        const gone = G[q];
         const c = j * DN + i, k = c * 4, was = dugMap[c], bareWas = bareMap[c];
         const now = Math.min(1.5, Math.max(Math.min(was, WATER - SUNK - madeAt[c]), was + dl)), bare = Math.max(bareWas, gone);
         if (now === was && bare === bareWas) continue;
@@ -1266,7 +1303,8 @@ export async function createWorld({ air, scene, say, turn }) {
     fov: 62, far: 6000, sun: SUN,
     /** Holes dug with `later`: so many of them (all, if none is said) are now told to whoever keeps the physics' ground, laid so coarsely (m). */
     dugLater: [],
-    tellDug(n = Infinity, coarse = 2) { while (n-- > 0 && world_.dugLater.length) world_.onDig?.(world_.dugLater.shift(), coarse); },
+    /** (`slowly`: not all in the one frame, but a little of it in each of the frames that follow: ruin.js `onDigSoon`) */
+    tellDug(n = Infinity, coarse = 2, slowly = false) { while (n-- > 0 && world_.dugLater.length) ((slowly && world_.onDigSoon) || world_.onDig)?.(world_.dugLater.shift(), coarse); },
     /**
      * Gather: how far the clouds have drawn back from the sun; how much of the sun is covered (0 to 1: the sky goes
      * dark, and so does the light on everything under it); how far it has all gone to gold; and how big the thing
@@ -1306,6 +1344,24 @@ export async function createWorld({ air, scene, say, turn }) {
       return kept.k.length;
     },
     counts: { dabs: dabs.count, pieces: solids.count },
+    /** The water within so far of a place is boiled away, all of it. */
+    boil(x, z, radius) {
+      const cell = MAP.size / BOIL, i0 = Math.max(0, Math.floor((x - radius - MAP.x0) / cell)), i1 = Math.min(BOIL - 1, Math.ceil((x + radius - MAP.x0) / cell)), j0 = Math.max(0, Math.floor((z - radius - MAP.z0) / cell)), j1 = Math.min(BOIL - 1, Math.ceil((z + radius - MAP.z0) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(MAP.x0 + (i + 0.5) * cell - x, MAP.z0 + (j + 0.5) * cell - z) / radius;
+        if (d < 1) { const k = j * BOIL + i; boilMap[k] = Math.max(boilMap[k], Math.round(255 * Math.min(1, (1 - d) * 5))); }
+      }
+      boilTex.needsUpdate = true;
+    },
+    /** How far the water at a place has been boiled away, 0 to 1. */
+    boiled(x, z) { const i = Math.floor((x - MAP.x0) / (MAP.size / BOIL)), j = Math.floor((z - MAP.z0) / (MAP.size / BOIL)); return i < 0 || j < 0 || i >= BOIL || j >= BOIL ? 0 : boilMap[j * BOIL + i] / 255; },
+    /** The water is back: everywhere, or (given a place) within so far of it, as when a hollow is dug there and fills. */
+    unboil(x, z, radius) {
+      if (x === undefined) { boilMap.fill(0); boilTex.needsUpdate = true; return; }
+      const cell = MAP.size / BOIL, i0 = Math.max(0, Math.floor((x - radius - MAP.x0) / cell)), i1 = Math.min(BOIL - 1, Math.ceil((x + radius - MAP.x0) / cell)), j0 = Math.max(0, Math.floor((z - radius - MAP.z0) / cell)), j1 = Math.min(BOIL - 1, Math.ceil((z + radius - MAP.z0) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(MAP.x0 + (i + 0.5) * cell - x, MAP.z0 + (j + 0.5) * cell - z) < radius) boilMap[j * BOIL + i] = 0;
+      boilTex.needsUpdate = true;
+    },
     /** Writes to what has been done to the ground: channel 0 burnt, 1 frozen, 2 wet, 3 overgrown; amount -1 to 1. */
     mark(x, z, radius, channel, amount) {
       const cell = MAP.size / STATE, i0 = Math.max(0, Math.floor((x - radius - MAP.x0) / cell)), i1 = Math.min(STATE - 1, Math.ceil((x + radius - MAP.x0) / cell)), j0 = Math.max(0, Math.floor((z - radius - MAP.z0) / cell)), j1 = Math.min(STATE - 1, Math.ceil((z + radius - MAP.z0) / cell));

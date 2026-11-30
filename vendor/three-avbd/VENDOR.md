@@ -3,7 +3,7 @@
 - Source: https://github.com/sbobyn/three-avbd at commit `cd3ce901557aa9cf4f7ede489fac385971d383ea`
   (2026-10-24; the 0.4.0 release candidate). npm `three-avbd` is published up to 0.3.0, so the block pins the
   commit by carrying the copy.
-- Copied: `src/lib`, `src/avbd3d`, `src/avbd2d`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`. One kernel is changed (below).
+- Copied: `src/lib`, `src/avbd3d`, `src/avbd2d`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`. One kernel is changed and one reader added (below).
 - MIT, © 2026 Steven Bobyn. Third-party parts (avbd-demo2d/3d ports, MIT © Chris Giles; box2d-lite, MIT © Erin
   Catto; three.js, MIT) are listed in `THIRD_PARTY_NOTICES.md`.
 - The demo imports it through Vite aliases (`vite.config.mjs`): `three-avbd` → `src/lib/index.ts`,
@@ -15,7 +15,12 @@
 
 ## Changed
 
-One kernel, to offer upstream:
+One kernel, and one reader, to offer upstream:
+
+- `src/lib/world.ts`: `Body.poseInto(pos, p, rot, q)` (and `World.poseInto`) writes a body's position and rotation into
+  arrays the caller keeps. `position` and `rotation` each make a new array every time they are read; a scene that
+  reads every loose body's every frame (this one does, to draw them) was spending a fifth of its script time there
+  once a few hundred bodies were loose. The numbers are the same.
 
 - `src/avbd2d/gpu/wgsl-topology.ts`, `sortAdjacency`: a body's constraint list longer than 32 is heap sorted (O(n log n),
   in place, the same `adjKey` / `keyLess` order) instead of insertion sorted (O(n²)); shorter lists keep the insertion

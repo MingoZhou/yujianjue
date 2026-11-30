@@ -94,3 +94,55 @@ export function createHymn({ base = 'music/', file = 'agnus-dei-x.ogg', from = 4
     get state() { return { file: a.src.split('/').pop(), at: a.currentTime, volume: gain ? gain.gain.value : a.volume, wired: Boolean(gain), paused: a.paused }; },
   };
 }
+
+/**
+ * Zenith's music (zenith.js): the closing passage of "Fate and Fortune" by Scott Buckley (CC BY 4.0: CREDITS.md), cut
+ * so that it gathers while the sun grows over the staff and its theme comes in as whoever cast it leaves the ground
+ * (3.2 s after it is begun: tools are not needed to cut it again, but `from` and that 3.2 s must agree). It plays
+ * through the swelling, the throw and the landing, and over what the landing does it dies away. Let go before
+ * anything has come of it, it is cut off.
+ * `ctx`: the game's sound card, as for Gather's choir: through it the piece is held under a ceiling, and is played
+ * `boost` times as loud as it was cut.
+ */
+export function createAnthem({ base = 'music/', file = 'fate-and-fortune.ogg', from = 0.5, boost = 1.25, ctx = null } = {}) {
+  const piece = { file, name: 'Fate and Fortune', boost };
+  const a = new Audio();
+  a.preload = 'none'; a.src = base + piece.file; a.volume = 0;
+  let off = false, was = 'idle', v = 0, got = false, gain = null, tried = false, master = 1;
+  const wire = () => {
+    if (tried) return;
+    tried = true;
+    try {
+      const c = ctx?.();
+      if (!c || !c.createMediaElementSource) return;
+      const src = c.createMediaElementSource(a), g = c.createGain(), lid = c.createDynamicsCompressor();
+      g.gain.value = 0;
+      Object.assign(lid.threshold, { value: -4 }); Object.assign(lid.knee, { value: 4 }); Object.assign(lid.ratio, { value: 12 }); Object.assign(lid.attack, { value: 0.004 }); Object.assign(lid.release, { value: 0.25 });
+      src.connect(g); g.connect(lid); lid.connect(c.destination);
+      gain = g; a.volume = 1;
+    } catch { gain = null; }
+  };
+  return {
+    get piece() { return piece.name; },
+    /** Turned off with the rest of the music, in the settings. */
+    set off(x) { off = Boolean(x); },
+    /** How loud, of how loud it was made (0 to 1): the player's own setting. */
+    set master(x) { master = Math.min(1, Math.max(0, Number(x) || 0)); },
+    /** The spell has been taken up: the piece is fetched, so that it is there when it is cast. */
+    ready() { if (!got) { got = true; a.preload = 'auto'; a.load(); } },
+    /** Each frame: what Zenith is doing, and whether all sound is silenced. */
+    drive(z, quiet, dt) {
+      const ph = z.phase;
+      if (ph === 'form' && was !== 'form') { got = true; wire(); try { a.currentTime = from; } catch { /* from its beginning, then */ } a.play().catch(() => {}); }
+      was = ph;
+      // (quiet while it gathers; full from the leap to the landing and through its shock; then it dies away over some seconds)
+      const to = off || quiet ? 0 : ph === 'form' ? 0.62 : ph === 'rise' || ph === 'aloft' || ph === 'flight' ? 1 : ph === 'after' ? (z.landed < 0.45 ? 0.55 : 1.1) * Math.min(1, Math.max(0, (10.5 - z.landed) / 5.5)) : 0;
+      // (it steps back under the blow of the landing for the instant of it, at once, and comes back as the frames let go)
+      v += (to - v) * Math.min(1, dt * (ph === 'after' && z.landed < 0.45 ? 30 : to > v ? 3 : ph === 'idle' ? 9 : 1.6));
+      if (gain) gain.gain.value = Math.max(0, v) * piece.boost * master; else a.volume = Math.max(0, Math.min(1, v * master));
+      if (v < 0.004 && to === 0 && !a.paused) a.pause();
+    },
+    /** For the checks: what is playing, how far in, and how loud. */
+    get state() { return { file: a.src.split('/').pop(), at: a.currentTime, volume: gain ? gain.gain.value : a.volume, wired: Boolean(gain), paused: a.paused }; },
+  };
+}

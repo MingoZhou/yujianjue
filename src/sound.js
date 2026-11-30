@@ -970,8 +970,106 @@ export function createSound({ offline = 0 } = {}) {
     }
   }
 
+  // ---- Zenith (zenith.js): a fire burning over the staff, louder and lower the bigger it is; the leap; the throw;
+  // the landing. Recordings the other spells have, until it has its own. ----
+  let sun = null;
+  function sunShut(fade = 0.3) { if (!sun) return; const at = t(), v = sun; v.bus.gain.cancelScheduledValues(at); v.bus.gain.setTargetAtTime(0, at, fade / 3); for (const s of v.stuff) s?.stop(at + fade * 2 + 0.1); sun = null; }
+  function sunFeed(z) {
+    const at = t(), ph = z.phase, on = ph === 'form' || ph === 'rise' || ph === 'aloft' || ph === 'flight';
+    if (on && !sun) {
+      const bus = G(1), stuff = [];
+      chain(bus, pre); chain(bus, G(0.25), roomIn);
+      const loop = (name, rate) => { const g = G(0), s = play(name, { at, loop: true, rate, to: g }); g.connect(bus); if (s) stuff.push(s); return { g, s }; };
+      sun = { bus, stuff, fire: loop('firetex', 0.8), wind: loop('firewind', 0.7), stove: loop('stove', 0.9), low: loop('quake', 0.7) };
+    }
+    if (!sun) return;
+    if (!on) { sunShut(0.12); return; }
+    const k = Math.min(1, z.might / 9), c = 0.12;
+    sun.fire.g.gain.setTargetAtTime(0.25 + 0.75 * k, at, c);
+    sun.wind.g.gain.setTargetAtTime(0.1 + 0.8 * k, at, c);
+    sun.stove.g.gain.setTargetAtTime(0.5 * (1 - k), at, c);
+    sun.low.g.gain.setTargetAtTime(0.45 * k, at, c);
+    if (sun.fire.s) sun.fire.s.playbackRate.setTargetAtTime(0.9 - 0.3 * k, at, 0.3);
+  }
+  function sunCue(what, o) {
+    const at = t();
+    if (what === 'sunForm') {
+      play('fireball', { at, gain: 0.35, rate: 1.5, shape: [[0, 1], [0.5, 0.3], [1.2, 0.001]] })?.stop(at + 1.3);
+      play('glint', { at, gain: 0.2, rate: 0.7, air: 0.3 });
+    } else if (what === 'sunOut') {
+      play('swoosh', { at, gain: 0.3, rate: 1.4 });
+    } else if (what === 'sunRise') {
+      // they leave the ground: a rush upward, and the thump of the leap
+      play('swoosh', { at, gain: 1.0, rate: 0.8, to: head });
+      play('thump', { at, gain: 0.9, rate: 0.6, to: head });
+      play('rush', { at, gain: 0.7, rate: 0.9, shape: [[0, 0.2], [0.3, 1], [0.9, 0.3], [1.4, 0.001]] })?.stop(at + 1.5);
+      play('dust', { at: at + 0.05, gain: 0.5 });
+    } else if (what === 'sunSwell') {
+      // it swells over them: fire taking, low and long
+      play('fireball', { at, gain: 0.95, rate: 0.5, air: 0.3, shape: [[0, 0.2], [1.2, 1], [2.6, 0.5], [4, 0.001]] })?.stop(at + 4.2);
+      play('deep', { at: at + 0.2, gain: 0.5, rate: 0.6 });
+    } else if (what === 'sunThrow') {
+      // thrown: the roar of it leaving, rising all the way down
+      const T = o.T ?? 1;
+      play('swoosh', { at, gain: 1.3, rate: 0.6, to: head });
+      play('rush', { at, gain: 1.0, rate: 0.6, shape: [[0, 0.3], [T * 0.7, 0.8], [T, 1], [T + 0.15, 0.001]] })?.stop(at + T + 0.3);
+      play('firewind', { at, gain: 0.9, rate: 0.9, shape: [[0, 0.3], [T, 1], [T + 0.1, 0.001]] })?.stop(at + T + 0.3);
+    } else if (what === 'sunImpact') {
+      // It lands: the blow Gather's ball lands with (the same recordings, as loud), and the fire of a sun over it.
+      // Nothing is hushed for it: it is the loudest thing there is. A small one, thrown from the ground, is less.
+      const { pan, near } = hear(o), big = Math.min(1, (o.R ?? 9) / 9), level = (0.55 + 0.45 * near) * (0.4 + 0.6 * big);
+      play('boom', { at, gain: 1.0 * level, rate: 0.6, pan: pan * 0.4, air: 0.35, hills: 0.5 });
+      play('boom', { at: at + 0.35, gain: 0.7 * level, rate: 0.42, pan: -pan * 0.3, air: 0.4, hills: 0.7 });
+      play('thunder', { at: at + 0.1, gain: 0.7 * level, rate: 0.7, air: 0.4, hills: 0.6 });
+      play('thunder', { at: at + 1.1, gain: 0.5 * level, rate: 0.5, air: 0.5, hills: 0.8 });
+      play('rockbreak', { at, gain: 0.9 * level, rate: 0.45, pan: pan * 0.5 });
+      play('slam', { at, gain: 0.95 * level, rate: 0.4, air: 0.3 });
+      play('deep', { at, gain: 1.0 * level, rate: 0.6 });
+      play('dark', { at: at + 0.4, gain: 0.7 * level, rate: 0.6 });
+      play('quake', { at, gain: 1.3 * level, rate: 0.8, low: 280, shape: [[0, 1], [2, 0.8], [5, 0.4], [9, 0.06], [11.5, 0.001]] })?.stop(at + 12);
+      play('rubble', { at: at + 0.25, gain: 0.9 * level, rate: 0.85, pan: pan * 0.7, air: 0.25 });
+      play('rubble', { at: at + 1.8, gain: 0.5 * level, rate: 0.7, pan: -pan * 0.4, air: 0.3 });
+      play('dust', { at: at + 1.2, gain: 0.7 * level, pan: pan * 0.5, air: 0.2 });
+      play('far', { at: at + 0.9, gain: 0.45 * level, rate: 0.8, low: 1500, pan: -pan * 0.5, shape: [[0, 1], [3, 0.5], [7, 0.02]] })?.stop(at + 8.5);
+      play('tail', { at: at + 0.06, gain: 0.5 * level, rate: 0.7, air: 0.3, shape: [[0, 1], [2, 0.8], [5, 0.4], [9, 0.1], [15, 0.003]] })?.stop(at + 16);
+      // (and the fire of it: a ball of it going up, and the place burning after)
+      play('fireball', { at: at + 0.05, gain: 1.0 * level, rate: 0.5, air: 0.3 });
+      play('fireball', { at: at + 0.4, gain: 0.8 * level, rate: 0.42, air: 0.3 });
+      play('firewind', { at: at + 0.4, gain: 0.75 * level, rate: 0.6, shape: [[0, 1], [3, 0.7], [7, 0.3], [11, 0.001]] })?.stop(at + 11.5);
+    } else if (what === 'sunSteam') {
+      // water gone to steam all at once: a great hiss, long, over the roar of it going up
+      const { pan, near } = hear(o), v = (0.55 + 0.45 * near) * (0.4 + 0.6 * (o.amount ?? 1));
+      play('iceburn', { at, gain: 1.5 * v, rate: 0.75, loop: true, pan: pan * 0.5, air: 0.3, shape: [[0, 0.3], [0.25, 1], [2.5, 0.7], [5, 0.3], [7, 0.001]] })?.stop(at + 7.2);
+      play('iceburn', { at: at + 0.05, gain: 1.0 * v, rate: 1.2, loop: true, pan: -pan * 0.3, shape: [[0, 0.5], [0.2, 1], [3, 0.4], [5.5, 0.001]] })?.stop(at + 5.7);
+      play('rush', { at, gain: 1.1 * v, rate: 1.7, high: 900, pan: pan * 0.5, air: 0.3, shape: [[0, 0.2], [0.3, 1], [2.5, 0.6], [6, 0.001]] })?.stop(at + 6.2);
+      play('whistle', { at: at + 0.1, gain: 0.6 * v, rate: 1.5, shape: [[0, 0.2], [0.5, 1], [3, 0.4], [5, 0.001]] })?.stop(at + 5.2);
+    } else if (what === 'sunShock') {
+      // the frames let go, and its shock sets out: a crack over the place
+      play('crack', { at, gain: 0.9 * o.near, rate: 0.7, air: 0.3 });
+      play('thunder', { at, gain: 0.7 * o.near, rate: 1.3, air: 0.35, shape: [[0, 1], [0.6, 0.5], [1.4, 0.001]] })?.stop(at + 1.5);
+    } else if (what === 'sunCrack') {
+      // its first front is on them: one hard blow, in the head
+      play('snap', { at, gain: 1.0, rate: 0.8, to: head });
+      play('thump', { at, gain: 1.0 + 0.4 * o.near, rate: 0.5, to: head });
+      play('shock', { at, gain: 0.5 + 0.4 * o.near, rate: 0.75, to: head });
+    } else if (what === 'sunWhoosh') {
+      // the wind is heard coming, and swells to the instant it is there
+      const tp = at + o.lead, v = 0.7 + 0.5 * o.near;
+      play('swoosh', { at: Math.max(at, tp - 0.5), gain: 1.4 * v, rate: 0.5, to: head, shape: [[0, 0.05], [0.42, 0.7], [0.5, 1], [1.3, 0.5], [2.8, 0.001]] })?.stop(tp + 2.6);
+      play('rush', { at: Math.max(at, tp - 0.4), gain: 1.2 * v, rate: 0.9, to: head, shape: [[0, 0.05], [0.4, 1], [1.2, 0.5], [2.6, 0.001]] })?.stop(tp + 2.4);
+    } else if (what === 'sunGale') {
+      // and then it blows over them, howling, and dies away
+      const L = o.lasts ?? 2.8, v = 0.75 + 0.5 * o.near;
+      play('gusts', { at, gain: 1.5 * v, rate: 1.3, to: head, shape: [[0, 0.5], [0.25, 1], [L * 0.5, 0.7], [L, 0.25], [L + 1.4, 0.001]] })?.stop(at + L + 1.5);
+      play('whistle', { at, gain: 1.0 * v, rate: 1.25, to: head, shape: [[0, 0.3], [0.4, 1], [L * 0.6, 0.6], [L + 1, 0.001]] })?.stop(at + L + 1.1);
+      play('wind', { at, gain: 1.1 * v, rate: 1.15, shape: [[0, 0.6], [0.3, 1], [L, 0.4], [L + 2.5, 0.001]] })?.stop(at + L + 2.6);
+      play('dust', { at: at + 0.1, gain: 0.8 * v, rate: 0.9 });
+      play('leaves', { at: at + 0.15, gain: 0.5 * v, rate: 0.9, shape: [[0, 1], [1.5, 0.5], [3, 0.001]] })?.stop(at + 3.2);
+    }
+  }
   function cue(what, o) {
     if (what.startsWith('gather')) { moonCue(what, o); return; }
+    if (what.startsWith('sun')) { sunCue(what, o); return; }
     const at = t();
     // The Cleave: a soft glowing swoosh while the line is drawn; let go, a short ringing swoosh like a blade drawn,
     // and the world falls silent for the frozen instant; then the cut lands, a deep heavy hit, and stone grinds as
@@ -1325,7 +1423,7 @@ export function createSound({ offline = 0 } = {}) {
     cue, stepsAt,
     /** Whether a recording is there to be played. */
     has: (name) => Boolean(buffers[name]),
-    update(dt, { blast, hole, twister, time, ruin, camera, fire, cast, theirs, world, walker, gather }) {
+    update(dt, { blast, hole, twister, time, ruin, camera, fire, cast, theirs, world, walker, gather, zenith }) {
       if (time) timeFeed(time, dt);
       const m = camera.matrixWorld.elements;
       eye.x = camera.position.x; eye.y = camera.position.y; eye.z = camera.position.z; eye.rx = m[0]; eye.rz = m[2];
@@ -1333,6 +1431,7 @@ export function createSound({ offline = 0 } = {}) {
       // (the birds leave for anything violent, and for as long as it lasts)
       if (blast.phase === 'gather' || blast.phase === 'fall' || hole.phase !== 'idle' || twister.phase !== 'idle' || (gather && gather.phase !== 'idle')) hushed(10);
       if (gather) moonFeed(gather);
+      if (zenith) sunFeed(zenith);
       if (cast?.pour === 'frost') hushed(3, 5);
       if (cast) {
         // a different spell taken up: a small swish, and no more

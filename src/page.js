@@ -14,17 +14,19 @@ export function createPage(renderer) {
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDust: { value: new THREE.Vector4() }, uDustB: { value: new THREE.Vector4(10, 0, 0, 8) }, uDustCam: { value: new THREE.Vector3() }, uDustInvVP: { value: new THREE.Matrix4() }, uDustNF: { value: new THREE.Vector2(0.12, 6000) } },
+    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uNova: { value: new THREE.Vector4() }, uNovaAt: { value: new THREE.Vector3(0.5, 0.5, 0.1) }, uSear: { value: new THREE.Vector4() }, uSearB: { value: new THREE.Vector4() }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDust: { value: new THREE.Vector4() }, uDustB: { value: new THREE.Vector4(10, 0, 0, 8) }, uDustCam: { value: new THREE.Vector3() }, uDustInvVP: { value: new THREE.Matrix4() }, uDustNF: { value: new THREE.Vector2(0.12, 6000) } },
     vertexShader: QUAD,
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform vec4 uCutLine; uniform vec4 uCutFx; uniform vec2 uCutRing; uniform vec4 uCutDraw; uniform vec4 uCutWorld; uniform vec4 uCutWorldN; uniform mat4 uCutInvVP; uniform vec3 uCutCam; uniform vec3 uCutMid; uniform vec2 uCutDome; uniform vec4 uCutStep; uniform sampler2D tRunes; uniform float uDoom; uniform float uDoomWarm; uniform float uRewind; uniform float uWave; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
       in vec2 vUv;
       layout(location = 0) out vec4 outC;
+      uniform vec4 uSear; uniform vec4 uSearB; uniform vec4 uNova; uniform vec3 uNovaAt;
       uniform vec4 uDust; uniform vec4 uDustB; uniform vec3 uDustCam; uniform mat4 uDustInvVP; uniform vec2 uDustNF;
       // (where a ray from o along d goes into and out of a ball of radius R about the middle: no hit, the first is past the second)
       vec2 dustBall(vec3 o, vec3 d, float R) { float b = dot(o, d), h = b * b - dot(o, o) + R * R; if (h < 0.0) return vec2(1e9, -1e9); h = sqrt(h); return vec2(-b - h, -b + h); }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float sn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
       ${SIGIL}
       // The rim of the game's own circle, as every spell writes it (sigil.js): its two rings with the marks of a dial
       // between them, its band of runes, and its broken ring. c: across the circle; r: how far out (it lies from 0.69 to 1).
@@ -54,6 +56,15 @@ export function createPage(renderer) {
         // a blast's ring in the air bends what is seen through it, and splits its colours a little
         vec2 at = vUv, asp0 = vec2(uSize.x / uSize.y, 1.0), sd = (vUv - uShock.xy) * asp0; float sl = length(sd), bend = 0.0;
         if (uShock.w > 0.0) { float so = (sl - uShock.z) / (0.02 + uShock.z * 0.08); bend = exp(-so * so) * uShock.w; at -= (sd / max(sl, 1e-4)) / asp0 * bend * 0.035; }
+        if (uNova.x > 2.5 && uNova.x < 3.5) { float nj = floor(uNova.z); at += (vec2(hash(vec2(nj, 11.0)), hash(vec2(nj, 12.0))) - 0.5) * vec2(0.02, 0.015); at = 0.5 + (at - 0.5) * (1.0 - 0.04 * hash(vec2(nj, 13.0))); at = clamp(at, vec2(0.001), vec2(0.999)); }
+        // Zenith's heat: the air wavers, a little everywhere and hard about the sun itself, rising as it goes (what is in the hand is left still)
+        if (uSear.w > 0.0 && textureLod(tDepth, vUv, 0.0).r > 0.011) {
+          vec2 hp = vUv * asp0; float ht = uSearB.x;
+          float hn = exp(-length((vUv - uSear.xy) * asp0) / max(uSear.z * 2.4, 0.06)) * uSearB.z;
+          float ha = uSear.w * (0.0014 + 0.008 * hn);
+          at += vec2(sn2(vec2(hp.x * 34.0, hp.y * 21.0 - ht * 2.6)) - 0.5, sn2(vec2(hp.x * 27.0 + 9.0, hp.y * 16.0 - ht * 3.4)) - 0.5) * ha * 2.0 / asp0;
+          at = clamp(at, vec2(0.001), vec2(0.999));
+        }
         // A singularity. It has no light of its own: it is seen by what it does to the light from behind it, which is
         // bent round it (what is seen at an angle from it comes from nearer it, and close in, from its other side).
         // What stands nearer the eye than it does is left alone.
@@ -256,6 +267,12 @@ export function createPage(renderer) {
         c = mix(c, dl * uDoomCol + c * uDoomKeep, uDoom * (1.0 - smoothstep(1.5, 3.0, dl)) * (1.0 - 0.9 * warm) * (uWave > 8.0 ? 1.0 : 1.0 - smoothstep(uWave - 0.2, uWave, length((vUv - 0.5) * asp0))));
         // (time stopping: the edge of that wave, as it goes out from the middle of the view)
         if (uWave < 8.0) { float wd = (length((vUv - 0.5) * asp0) - uWave) / 0.018; c += vec3(1.0, 0.85, 0.55) * exp(-wd * wd) * 0.5 * (1.0 - uWave / 1.5); }
+        // Zenith: a second sun. All that is seen is brighter and warmer for it, what was light already gone to white-gold, and its glare stands in the air about it
+        if (uSearB.y > 0.0) {
+          float nl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = c * (1.0 + 0.3 * uSearB.y) * mix(vec3(1.0), vec3(1.08, 0.99, 0.82), uSearB.y) + vec3(1.0, 0.78, 0.36) * 0.2 * smoothstep(0.45, 1.1, nl) * uSearB.y;
+          c += vec3(1.0, 0.72, 0.3) * exp(-length((vUv - uSear.xy) * asp0) / max(uSear.z * 1.6, 0.06)) * 0.1 * uSearB.y * uSearB.z;
+        }
         // a blast's light is on everything: shade goes red-brown and the whole of what is seen is lifted toward its orange
         c = mix(c, c * vec3(0.55, 0.25, 0.16), min(1.0, uBlaze * 1.2) * (1.0 - smoothstep(1.2, 2.6, dl))) + vec3(1.0, 0.33, 0.08) * min(uBlaze, 1.2) * 0.6;
         // --- seen ---
@@ -277,6 +294,53 @@ export function createPage(renderer) {
           c = uInk > 0.0 ? vec3(k) : vec3(1.0 - k);
         } else c = mix(c, vec3(1.0, 0.97, 0.9), uWhite);
         c *= 1.0 - (0.3 + 0.25 * uDoom) * pow(length(vUv - 0.5) * 1.25, 3.0);
+        // Zenith's instant (zenith.js, nova), in the sun's own colours: (1) white, the world in flat black, black
+        // lines of speed from where it struck; (2) black, the place a disc of light with rays of gold, the world's
+        // edges drawn in fire; (3) three flat tones of fire, rays of white and black by turns, new each beat; (4) a
+        // blink of white with the world drawn in fire; (5) the day coming back through gold.
+        if (uNova.x > 0.5) {
+          float nm = uNova.x, nf = floor(uNova.z), nlum = dot(c, vec3(0.299, 0.587, 0.114));
+          vec2 npx = 1.6 / uSize; float n1 = dot(textureLod(tDrawn, at + vec2(npx.x, 0.0), 0.0).rgb, vec3(0.3, 0.59, 0.11)), n2 = dot(textureLod(tDrawn, at - vec2(npx.x, 0.0), 0.0).rgb, vec3(0.3, 0.59, 0.11)), n3 = dot(textureLod(tDrawn, at + vec2(0.0, npx.y), 0.0).rgb, vec3(0.3, 0.59, 0.11)), n4 = dot(textureLod(tDrawn, at - vec2(0.0, npx.y), 0.0).rgb, vec3(0.3, 0.59, 0.11));
+          float nedge = smoothstep(0.15, 0.4, abs(n1 - n2) + abs(n3 - n4));
+          vec2 nq = (vUv - uNovaAt.xy) * asp0; float nr = length(nq), na = atan(nq.y, nq.x), nR = uNovaAt.z;
+          // (rays from the place, every one new each beat: some long, some short, each a wedge that widens as it goes; they leave a ragged disc clear about the place)
+          float nbt = na / 6.2832 * 84.0 + hash(vec2(nf, 7.0)), nid = floor(nbt), nh = hash(vec2(nid, nf + 9.0)), nw = abs(fract(nbt) - 0.5) * 2.0;
+          float nfrom = nR * (0.9 + 2.6 * nh * nh), nray = step(0.42, nh) * step(nw, 0.18 + 0.7 * hash(vec2(nid, nf + 3.0))) * step(nfrom, nr) * smoothstep(nfrom, nfrom + nR * 0.6, nr);
+          // (and finer ones between, far out: lines of speed at the edges of the view)
+          float nbt2 = na / 6.2832 * 260.0 + hash(vec2(nf, 17.0)), nid2 = floor(nbt2), nh2 = hash(vec2(nid2, nf + 5.0));
+          float nfine = step(0.6, nh2) * step(abs(fract(nbt2) - 0.5) * 2.0, 0.5) * step(0.32 + 0.4 * nh2, nr);
+          float ncore = 1.0 - smoothstep(nR * 0.82, nR, nr + (hash(vec2(nid, nf)) - 0.5) * nR * 0.45);
+          vec3 INK = vec3(0.035, 0.012, 0.0), EMBER = vec3(0.72, 0.09, 0.01), FLAME = vec3(1.0, 0.44, 0.04), SUN = vec3(1.0, 0.8, 0.24), HOT = vec3(1.0, 0.98, 0.9);
+          if (nm < 1.5) {
+            float shade = 1.0 - smoothstep(0.3, 0.34, nlum);
+            c = mix(HOT, INK, max(shade, nedge * 0.75));
+            c = mix(c, INK, max(nray, nfine) * 0.96);
+            c = mix(c, HOT, ncore);
+            c = mix(c, INK, (1.0 - smoothstep(0.0, 0.012, abs(nr - nR * (1.05 + 0.5 * uNova.y)))) * 0.9);
+          } else if (nm < 2.5) {
+            c = mix(INK, EMBER * 0.55, smoothstep(0.2, 0.9, nlum) * (0.35 + 0.4 * uNova.y));
+            c = mix(c, FLAME, nedge * 0.85);
+            c = mix(c, SUN, nray);
+            c = mix(c, FLAME * 0.8, nfine * 0.7);
+            c += SUN * exp(-nr / (nR * 1.4)) * 0.55;
+            c = mix(c, HOT, ncore);
+          } else if (nm < 3.5) {
+            float tone = smoothstep(0.2, 0.25, nlum) + smoothstep(0.48, 0.55, nlum);
+            c = tone < 1.0 ? mix(EMBER * 0.32, FLAME, tone) : mix(FLAME, SUN, tone - 1.0);
+            c = mix(c, INK, nedge * 0.62);
+            c = mix(c, mod(nid, 2.0) < 0.5 ? HOT : INK, nray * 0.94);
+            c = mix(c, INK, nfine * 0.6);
+            c += SUN * exp(-nr / (nR * (1.3 + 1.2 * uNova.y))) * 0.6;
+            c = mix(c, HOT, ncore);
+          } else if (nm < 4.5) {
+            c = mix(HOT, FLAME, nedge * 0.9);
+            c = mix(c, EMBER, (1.0 - smoothstep(0.2, 0.24, nlum)) * 0.92);
+            c = mix(c, EMBER, nfine * 0.5);
+          } else {
+            vec3 warm = mix(EMBER * 0.45, SUN, smoothstep(0.1, 0.7, nlum));
+            c = mix(warm, c, uNova.y) + SUN * exp(-nr / (nR * 2.2)) * (1.0 - uNova.y) * 0.7;
+          }
+        }
         // The Cleave's instant: (1) two colours, frozen, light cracking in at the edge of the view; (2) turned about:
         // white, with what is dark in black; (3) black, with white streaks bursting from the line; (4) back again
         // from white with black streaks. And as it is let go, a thin ring round the view.
@@ -423,6 +487,17 @@ export function createPage(renderer) {
       if (!o || !o.on) { u.uDust.value.w = 0; return; }
       u.uDust.value.set(o.C.x, o.C.y, o.C.z, o.R); u.uDustB.value.set(o.T, o.power, o.floor, o.tall);
       u.uDustInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uDustCam.value.copy(camera.position); u.uDustNF.value.set(camera.near, camera.far);
+    },
+    /** Zenith's landing (zenith.js `nova`): which frame of its instant, and where on the picture it struck. */
+    nova(o) { const u = print.uniforms.uNova.value; if (!o || !o.on) { u.x = 0; return; } u.set(o.mode, o.k, o.frame, 0); print.uniforms.uNovaAt.value.set(o.at.x, o.at.y, o.r); },
+    /** Zenith (zenith.js `sear`): where its sun is and how big, how hard the air wavers with it (`power`), and how far the day has gone white-gold (`noon`). `now`: the world's clock. */
+    sear(camera, o, now) {
+      const u = print.uniforms.uSear.value, b = print.uniforms.uSearB.value;
+      if (!o || !o.on) { u.w = 0; b.y = 0; return; }
+      v.copy(o.C).project(camera);
+      const front = v.z < 1 && v.z > -1 ? 1 : 0;
+      u.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, o.R / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(camera.position.distanceTo(o.C), 1)), o.power);
+      b.set(now % 1000, o.noon, front, 0);
     },
     /** How much of the sun's shafts are left (1: all; less while something stands before it). */
     set sunDim(v) { sunDim = v; },

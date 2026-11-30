@@ -25,10 +25,13 @@ export function createFire({ world, air, fx, flames }) {
   const each = (x, z, r, fn) => { const n = Math.ceil(r / cell); const c = at(x, z); if (c < 0) return; const ci = c % N, cj = Math.floor(c / N); for (let j = Math.max(0, cj - n); j <= Math.min(N - 1, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(N - 1, ci + n); i++) { const k = j * N + i, d = Math.hypot(X(k) - x, Z(k) - z); if (d <= r) fn(k, d); } };
   let acc = 0, glare = 0, glow = { x: 0, y: -999, z: 0, power: 0 }, treeGlow = { x: 0, y: -999, z: 0, power: 0 };
   const foot = new Float32Array(N * N).fill(NaN);
+  // (each square's own two numbers, found the first time they are wanted; and lists kept to be filled again)
+  const hA = new Float64Array(N * N).fill(NaN), hB = new Float64Array(N * N), list = [], simList = [];
 
   function sim(dt) {
     const w = U.uWind.value, wx = w.x, wz = w.y;
-    for (const i of [...active]) {
+    simList.length = 0; for (const i of active) simList.push(i);
+    for (const i of simList) {
       const k = i * 4;
       if (fuel[i] > 0) {
         heat[i] = Math.min(1, heat[i] + dt * 0.85);
@@ -107,8 +110,8 @@ export function createFire({ world, air, fx, flames }) {
       acc += dt;
       while (acc > 0.05) { acc -= 0.05; sim(0.05); }
       flames.begin();
-      const list = [...active];
-      let near = 0;
+      list.length = 0; for (const i of active) list.push(i);
+      let near = 0, feet = 3000;
       if (list.length) {
         // the fire itself: a card or two on every square alight, and it is one fire across them all
         for (const i of list) {
@@ -117,9 +120,11 @@ export function createFire({ world, air, fx, flames }) {
           const x = X(i), z = Z(i), d = Math.hypot(x - eye.x, z - eye.z);
           if (d > 110) continue;
           let y = foot[i];
-          if (y !== y) y = foot[i] = world.ground(x, z);
+          // (a great stretch set alight at once: the ground under so many squares of it is found each frame, and the rest burn from the next)
+          if (y !== y) { if (feet <= 0) continue; feet--; y = foot[i] = world.ground(x, z); }
           // (it dies down as the grass under it goes)
-          const a = hash(i), b = hash(i + 7919), left = Math.max(fuel[i], 0) / Math.max(full[i], 0.05), life = Math.min(1, h) * Math.min(1, left * 3.5 + 0.2);
+          let a = hA[i]; if (a !== a) { a = hA[i] = hash(i); hB[i] = hash(i + 7919); }
+          const b = hB[i], left = Math.max(fuel[i], 0) / Math.max(full[i], 0.05), life = Math.min(1, h) * Math.min(1, left * 3.5 + 0.2);
           // (how strongly each burns the flames read from the ground's map, between the squares)
           flames.add(x + (a - 0.5) * 0.6, y - 0.25, z + (b - 0.5) * 0.6, life, 0.85 + 0.25 * a, 1.7 + 1.5 * b, a, 1);
           if (d < 50) flames.add(x + (b - 0.5) * 0.8, y - 0.25, z + (a - 0.5) * 0.8, life, 0.75 + 0.25 * b, 1.3 + 1.2 * a, b + 0.37, 1);
