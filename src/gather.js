@@ -42,7 +42,8 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
   // nothing. On one that falls behind while it is cast (under about forty frames a second, for a second or
   // more), there is less of whatever costs most, down to about a third: fewer marks in the air, fewer slabs
   // drawn at once (the ball is as big: buried ones are used again sooner), fewer stones carried, the ground dug and
-  // stripped less often, less of what is built torn down by the landing, and plainer cracks. It comes back within
+  // stripped less often, less of what is built torn down by the landing, fewer of its stones given back by it, and
+  // plainer cracks. It comes back within
   // a few seconds when there is room, so that a machine that was only busy for a moment is not left with less. Patch's own setting, where
   // the game is played on Patch and it has one, is the most it will go to; `quality` fixes it (for looking into it).
   let q = quality ?? 1, frame = 16.7;
@@ -50,9 +51,11 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
   function govern(realDt) {
     frame += (Math.min(50, realDt * 1000) - frame) * Math.min(1, realDt / 1.2);
     if (quality !== null) return;
-    if (frame > 25) { if (phase !== 'idle') q = Math.max(0.35, q - realDt * 0.3 * Math.min(2, (frame - 23) / 6)); }
+    // (and one whose card cannot keep up with the physics, which is then held back for it: ruin.js `stepPhysics`)
+    const late = ruin?.behind ?? 0;
+    if (frame > 25 || late > 0.3) { if (phase !== 'idle') q = Math.max(0.35, q - realDt * 0.3 * Math.max(Math.min(2, (frame - 23) / 6), late > 0.3 ? 1 : 0)); }
     // (not while it is still, falling or landed: nothing is moving then, and the landing is the heaviest of it)
-    else if (frame < 20 && (phase === 'idle' || phase === 'rise' || phase === 'gather')) q = Math.min(most(), q + realDt * 0.22);
+    else if (frame < 20 && late < 0.1 && (phase === 'idle' || phase === 'rise' || phase === 'gather')) q = Math.min(most(), q + realDt * 0.22);
   }
   const spawn = (o) => { if (q >= 1 || o.kind === 6 || Math.random() < q) fx.spawn(o); };
 
@@ -232,6 +235,8 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
   let domed = false, blowR = 0, blowK = 0;
   // (falling: how hot it has got, and how high it fell from)
   let hot = 0, fellFrom = 0, burnA = 0, flashed = false, whooshed = false;
+  // (the hollow it will leave, begun as it starts to fall and worked out a little each frame of the fall: world.js `digPlan`)
+  let hollow = null;
   // (the dust of its shock, for the page: a ball of it, so far out, so thick)
   const dust = { on: false, C: V(), R: 0, T: 10, power: 0, floor: 0, tall: 8 };
   const fissures = [], blowDir = V(0, 1, 0);
@@ -413,15 +418,19 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
     // (the ground: a hollow near twice as wide as the ball, its floor broken, and smaller ones round it where pieces of it struck)
     if (world.digs && !wet) {
       // (whoever keeps the physics' ground is told of it over the frames that follow, while the world stands all but still: told at once, it was most of a frame a tenth of a second long)
-      world.dig(G.x, G.z, R * 2.1, Math.min(9.5, R * 0.8), { rays: 1, later: true });
+      world.dig(G.x, G.z, R * 2.1, Math.min(9.5, R * 0.8), { rays: 1, later: true, plan: hollow });
       for (let n = 0; n < 7; n++) { const a = (n / 7) * 6.283 + rnd(0.5), d = R * (2.1 + 1.1 * Math.random()); world.dig(G.x + Math.cos(a) * d, G.z + Math.sin(a) * d, 2 + R * 0.28 * Math.random(), 1 + 1.4 * Math.random(), { later: true }); }
     }
+    hollow = null;
+    // (the physics is told of all of it a little a frame, from now: ruin.js `onDigSoon`)
+    world.tellDug?.(Infinity, 3, true);
     C.y = g + R * 0.5;
     ruin?.blast(tA.set(G.x, g + 1, G.z), R * 4, 5);
     // (and the place is left burnt, and alight at its edge)
     if (!wet) fire?.scorch(G.x, G.z, R * 2.4);
     flashed = false; burnA = 0; whooshed = false; dust.on = false;
-    ruin?.moonBurst(C, 24);
+    // (a machine that is behind is given back a part of them)
+    ruin?.moonBurst(C, 24, q >= 0.99 ? 1 : 0.25 + 0.75 * Math.max(0, (q - 0.35) / 0.65));
     if (world.digs && !wet) ruin?.heave?.(G.x, G.z, R * 1.5, { sods: 40, clods: 96, power: 1.6 });
     // what the ball was made of goes out from where it struck: most of it thrown, some of it broken to nothing
     for (let i = 0; i < used; i++) {
@@ -514,7 +523,7 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
     begin(tip, eye) {
       sounding = true;
       // (a machine that is behind before it is even cast begins with less)
-      if (quality === null) q = Math.min(most(), q, frame > 25 ? Math.max(0.35, 1 - (frame - 21) / 16) : 1);
+      if (quality === null) q = Math.min(most(), q, frame > 25 ? Math.max(0.35, 1 - (frame - 21) / 16) : 1, (ruin?.behind ?? 0) > 0.3 ? 0.5 : 1);
       // (what the last one left lying stays where it lies; only what was still in the air is cleared)
       for (const s of pool) if (s?.on && s.mode !== 'rest' && s.mode !== 'debris') { s.on = false; free.push(s.i); }
       phase = 'rise'; held = 0; age = 0; turn = 0; R = ORB; vol = 0; asked = 0; debt = 0; heat = 0; stones = 0; quiet = 0;
@@ -542,7 +551,7 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
       for (let i = 0; i < used; i++) slabs.setMatrixAt(i, M.makeScale(0, 0, 0));
       slabs.instanceMatrix.needsUpdate = true; used = 0; slabs.count = 0;
       orb.visible = aura.visible = core.visible = false; dark = shake = tremble = fov = white = shockP = clear = quiet = cover = gold = flare = surge = punch = bump = 0; pace = 1; ringT = 9; crushT = -1;
-      hot = 0; burn.visible = false; cloud.hide(); burnA = 0; shell.visible = false; dust.on = false;
+      hot = 0; burn.visible = false; cloud.hide(); burnA = 0; shell.visible = false; dust.on = false; hollow = null;
       ray.set(C, C, 0, 0.1, 0.1, [1, 1, 1], [1, 1, 1], 0); light.power = 0; crack = deep = ink = lens = lensPull = 0; post.on = false; fissures.length = 0; blowK = 0; world.blow?.(blowDir, 0, 0);
       if (fx.attract === pull) fx.attract = null;
       U.uHole.value.w = 0; U.uPush.value[3].w = 0; world.eclipse?.(0, 0, 0); if (world.dugLater) world.dugLater.length = 0;
@@ -634,8 +643,8 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
           if (!tear(p.x, p.z, size, dug)) { debt = 0; break; }
           debt -= 0.4 * size * size * size * 0.62; asked += 0.4 * size * size * size * 0.62;
         }
-        // (the physics is told of the holes one at a time, every other frame, and of all that are left in the stillness, when nothing is moving to show it)
-        if (hush && since < 0.1) world.tellDug?.(); else if ((tick++ % (q > 0.75 ? 2 : 4)) === 0) world.tellDug?.(1);
+        // (the physics is told of the holes one at a time, every other frame, and of all that are left in the stillness, a little a frame)
+        if (hush && since < 0.1) world.tellDug?.(Infinity, 2, true); else if ((tick++ % (q > 0.75 ? 2 : 4)) === 0) world.tellDug?.(1);
         // the stones of what is built, and the trees: a share of what is in reach each second, more as it grows; and when it is crushed, what is on its way is snatched in
         haste = hush ? 6 : 1 + 5 * surge;
         if (ruin) stones = ruin.moon(C, Rs, [axis.x, axis.y, axis.z, turn], G, reach + 8, hush || !struck || hit < 0.5 ? 0 : (0.5 + 2.6 * heat + 2 * surge) * (0.4 + 0.6 * q), dt, haste, packNow, ORB, Math.round(220 + 780 * q));
@@ -670,10 +679,14 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
         quiet = hk;
         if (hush) {
           // (in on itself, by a hand's breadth: everything on it is pressed home)
-          if (since >= HUSH) { phase = 'fall'; since = 0; vy = 0; fellFrom = C.y; hot = 0; say('gatherFall', { R }); }
+          if (since >= HUSH) {
+            phase = 'fall'; since = 0; vy = 0; fellFrom = C.y; hot = 0; say('gatherFall', { R });
+            hollow = world.digs && world.digPlan && world.ground(G.x, G.z) >= world.water ? world.digPlan(G.x, G.z, R * 2.1, Math.min(9.5, R * 0.8), { rays: 1 }) : null;
+          }
         }
       } else if (phase === 'fall') {
         since += dt; vy += 27 * dt * Math.min(1, since / 0.35); C.y -= vy * dt;
+        if (hollow && !hollow.done) hollow.work(1.2);
         if (ruin) stones = ruin.moon(C, Rs, [axis.x, axis.y, axis.z, turn], G, 0, 0, dt, true, packNow, ORB);
         // It burns the air it comes down through, as a thing does that falls out of the sky: fire under it, a wake of
         // it behind, embers and smoke left where it has been, its own underside red and then white, a ring of bent
@@ -751,7 +764,8 @@ export function createGather({ air, world, fx, ruin, scene, fire = null, heard =
         const to = R * 0.5 + (WIDE - R * 0.5) * (1 - Math.exp(-since * 0.85));
         if (since < 6.5) wave(to, dt, eye);
         if (world.gash && fissures.length && (tick % 5) === 0 && to > fissures[fissures.length - 1].far * 0.7) { const c = fissures.pop(); world.gash(c.pts, c.w, c.depth, { later: true }); }
-        if (f < BEATS) world.tellDug?.(1, 3); else if ((tick++ % (q > 0.75 ? 2 : 4)) === 0) world.tellDug?.(1); else tick++;
+        if (world.dugLater?.length) world.tellDug(Infinity, f < BEATS ? 3 : 2, true);
+        tick++;
         // (the view bends along its skin, and the grass goes flat under it)
         shockAt.copy(post.C); shockR = Rw; shockP = dome > 0 ? 2.6 * (Rw < near ? 1 : Math.max(0, 1 - (Rw - near) / 70)) : 0;
         U.uShock.value.set(G.x, G.z, dome > 0 ? Rw : 0, dome > 0 ? 7 * (1 - sstep(60, 200, Rw)) : 0);

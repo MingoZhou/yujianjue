@@ -151,7 +151,7 @@ scene.add(fx.group);
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
 say('Raising the walls');
 await turn();
-const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn }).catch((e) => { console.warn('no buildings:', e); return null; });
+const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn, slowCard: Number(q.get('slowcard')) || 1 }).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
 else if (!q.has('noruin') && !duelling) lack('No buildings here: this browser has no WebGPU');
@@ -428,6 +428,7 @@ function warmMagic() {
   hole.warm(ahead.clone());
   twister.warm(ahead.clone().setY(world.ground(ahead.x, ahead.z)));
   time.warm();
+  gather?.warm(ahead.clone());
   world.warm?.(true);
 }
 timings.warm = [];

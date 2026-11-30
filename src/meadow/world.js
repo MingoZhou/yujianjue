@@ -1327,8 +1327,17 @@ export async function createWorld({ air, scene, say, turn }) {
      */
     scour(x, z, r0, r1, far) {
       const at = (v, o) => Math.floor(((v - o) / MAP.size) * 512), kept = { k: [], was: [] }, sd = x * 0.37 + z * 0.73;
-      for (let j = Math.max(0, at(z - r1, MAP.z0)); j <= Math.min(511, at(z + r1, MAP.z0)); j++) for (let i = Math.max(0, at(x - r1, MAP.x0)); i <= Math.min(511, at(x + r1, MAP.x0)); i++) {
-        const px = MAP.x0 + ((i + 0.5) / 512) * MAP.size, pz = MAP.z0 + ((j + 0.5) / 512) * MAP.size, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz);
+      for (let j = Math.max(0, at(z - r1, MAP.z0)); j <= Math.min(511, at(z + r1, MAP.z0)); j++) {
+       // (of each row, the two stretches the ring crosses, left of its middle and right of it; one stretch where the row misses its hollow)
+       const pz = MAP.z0 + ((j + 0.5) / 512) * MAP.size, dz = pz - z, o2 = r1 * r1 - dz * dz;
+       if (o2 <= 0) continue;
+       const outer = Math.sqrt(o2), inner = r0 > Math.abs(dz) ? Math.sqrt(r0 * r0 - dz * dz) : 0;
+       let next = Math.max(0, at(x - outer, MAP.x0) - 1);
+       for (let side = 0; side < 2; side++) {
+        const i0 = Math.max(next, side ? at(x + inner, MAP.x0) - 1 : 0), i1 = Math.min(511, (side ? at(x + outer, MAP.x0) : inner > 0 ? at(x - inner, MAP.x0) : at(x + outer, MAP.x0)) + 1);
+        next = Math.max(next, i1 + 1);
+        for (let i = i0; i <= i1; i++) {
+        const px = MAP.x0 + ((i + 0.5) / 512) * MAP.size, dx = px - x, d = Math.hypot(dx, dz);
         if (d < r0 || d >= r1 || d >= far) continue;
         // (how much goes: everything out to six tenths of the way; past that, less and less, and in streaks that lie along the way the air went)
         const ax = dx / (d || 1), az = dz / (d || 1), streak = Math.min(1, Math.max(0, 0.5 + 0.42 * noise(ax * 7 + sd, az * 7 - sd) + 0.28 * noise(px * 0.17 + 3, pz * 0.17))), t = Math.max(0, (d / far - 0.6) / 0.4);
@@ -1337,6 +1346,9 @@ export async function createWorld({ air, scene, say, turn }) {
         const k = (j * 512 + i) * 4;
         kept.k.push(k); kept.was.push(kindMap[k], kindMap[k + 2], kindMap[k + 3]);
         kindMap[k] = Math.max(kindMap[k], 215 * f); kindMap[k + 2] *= 1 - f; kindMap[k + 3] *= 1 - f;
+        }
+        if (inner <= 0) break;
+       }
       }
       if (!kept.k.length) return 0;
       (kindMap.bares ??= []).push(kept);
