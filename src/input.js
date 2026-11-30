@@ -9,7 +9,7 @@ export class Input {
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0, wheel: 0, right: false, drag: false };
     this.walkToggle = false;
-    this.pad = { a: false, l3: false, sprint: false, lb: false, rb: false, start: false, any: false, b: false, x: false, y: false, r3: false };
+    this.pad = { a: false, l3: false, sprint: false, shFor: 0, shWay: 0, left: false, right: false, start: false, any: false, b: false, x: false, y: false, r3: false };
     this.padLook = 1;    // how fast the right stick turns the view, as a part of how it was made
     this.hush = false;   // buttons held from before (a menu was up) do nothing until all are let go
     this.sensitivity = 0.0022;
@@ -61,12 +61,19 @@ export class Input {
       // (from a pad only: the cast held, a step to the next spell or the last, pause pressed, any button down;
       // the view changed; and the duel's own buttons, `duel`: fire, ward and frost held, the rest pressed this frame)
       cast: null, spell: 0, pause: false, any: false, view: false, duel: null,
+      // (the book of spells, in the sandbox: held open by Tab, or by a shoulder of a pad held on; `bookHit`, Tab
+      // struck this frame; `aim`, where a pad's right stick is held, for what is pointed at with it)
+      // (and `mouse`, how far the mouse itself has gone this frame, whatever the looking is set to: the book's pointer goes by it)
+      // (`leaf`: a pad's d-pad struck left or right, which turns a leaf of the book back or on; `wheel`: a trigger of
+      // a pad held, which in the book is the wheel of keys; `ok`, `back`: the bottom and the right one of a pad's
+      // four struck, which are yes and never mind to that wheel when it asks which key)
+      book: k.has('Tab'), bookHit: this.pressed.has('Tab'), aim: null, mouse: { x: this.mouse.x, y: this.mouse.y }, leaf: 0, wheel: false, ok: false, back: false,
     };
     this.mouse.x = this.mouse.y = this.mouse.wheel = 0;
     this.pressed.clear();
 
     // gamepad: left stick moves (its tilt sets the speed), right stick looks, pressing the left stick sprints, the
-    // bottom button jumps, the right trigger casts, the shoulders change spell, Start pauses
+    // bottom button jumps, the right trigger casts, the shoulders change spell (held, they show them all), Start pauses
     const pad = this.pads ? [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected) : null;
     if (pad) {
       const dz = (v) => (Math.abs(v) < 0.15 ? 0 : Math.sign(v) * (Math.abs(v) - 0.15) / 0.85);
@@ -86,10 +93,21 @@ export class Input {
       if (pl < 0.2) this.pad.sprint = false;
       if (this.pad.sprint) s.sprint = true;
       s.cast = (pad.buttons[7]?.value ?? 0) > 0.4;
-      if (btn(5) && !this.pad.rb) s.spell = 1; else if (btn(4) && !this.pad.lb) s.spell = -1;
+      // (a shoulder struck and let go is a step to the next spell carried or the last; held on a quarter of a second
+      // it is no step: it holds the book of spells open, and the right stick moves what points in it)
+      const way = btn(5) ? 1 : btn(4) ? -1 : 0;
+      if (way) { this.pad.shFor += dt; this.pad.shWay = way; }
+      else { if (this.pad.shFor > 0 && this.pad.shFor < 0.25) s.spell = this.pad.shWay; this.pad.shFor = 0; }
+      if (this.pad.shFor >= 0.25) s.book = true;
+      s.aim = { x: rx, y: ry };
+      // (and either trigger held on a spell in the book is its wheel of keys)
+      s.wheel = (pad.buttons[6]?.value ?? 0) > 0.4 || (pad.buttons[7]?.value ?? 0) > 0.4;
+      if (btn(15) && !this.pad.right) s.leaf = 1; else if (btn(14) && !this.pad.left) s.leaf = -1;
+      this.pad.left = btn(14); this.pad.right = btn(15);
       if (btn(9) && !this.pad.start) s.pause = true;
       s.any = pad.buttons.some((b, i) => i !== 16 && b.pressed);
-      this.pad.rb = btn(5); this.pad.lb = btn(4); this.pad.start = btn(9);
+      this.pad.start = btn(9);
+      s.ok = btn(0) && !this.pad.a; s.back = btn(1) && !this.pad.b;
       if (btn(0) && !this.pad.a) s.jump = true;
       if (btn(0)) s.jumpHeld = true;
       if ((pad.buttons[6]?.value ?? 0) > 0.4) s.strafe = true;

@@ -7,6 +7,9 @@ Code MIT. The world and everything in it is made in code by Patch.
   frame of a life (`ui/life-bar.webp`, `ui/life-sockets.webp`), the name's lettering (`ui/logo.webp`)
   and the cover: painted with image models
   (Nano Banana 2.1; the fifth, ninth, tenth and eleventh medallions GPT Image 2.6, from the others) from Patch's direction and the game's own frames.
+- The book of spells (`book/`): the book, the wizard's drawing of each spell and his doodles are drawn with an image
+  model (Nano Banana 2.1) from Patch's direction; what he wrote in it is by Patch. His hand is "Dr Sugiyama" by
+  Alejandro Paul (Sudtipos), SIL Open Font License 1.1: licence text in `book/DrSugiyama-OFL.txt`.
 - Destruction: three-avbd by Steven Bobyn (MIT), with parts after Chris Giles and Erin Catto (MIT); see
   `LICENSE-three-avbd.txt` and `THIRD_PARTY_NOTICES.md`. The way things are built to break is from Patch's
   destruction block (MIT).

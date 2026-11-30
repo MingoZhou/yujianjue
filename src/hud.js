@@ -3,6 +3,8 @@
 // The one in hand is larger and lit, its rim fills as the spell is gathered, and its name is written under the row.
 // Under each picture is a plain medallion drawn here, a dark disc with a gold rim and the spell's emblem in line
 // work: it is what is seen if a picture is missing.
+import { KEYS } from './spells.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const P = (r, a) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
 const TAU = Math.PI * 2;
@@ -58,43 +60,62 @@ const EMBLEMS = {
 
 const el = (tag, at, to) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); to?.appendChild(e); return e; };
 
-/** Fills `box` with the spells. Gives back `select(i)` and `charge(v)` (how far the spell in hand is gathered, 0 to 1). */
-export function spellBar(box, spells, art = 'ui/') {
-  if (!box) return { select() {}, charge() {} };
+/**
+ * One spell's medallion: the painted one over the one drawn here, and the key that calls it on a bead at its foot
+ * (`key`: what the bead says, as `KEYS` has them; null, and there is no bead). `i`: its place among all the spells.
+ * The spell bar is a row of them, and the book of spells (book.js) is made of the same ones.
+ */
+export function medallion(s, i, art = 'ui/', key = KEYS[i]) {
+  const it = document.createElement('div');
+  it.className = 'spell'; it.style.setProperty('--c', s.colour);
+  const svg = el('svg', { viewBox: '-20 -20 40 40' }, null);
+  el('circle', { r: 18.6, class: 'disc' }, svg);
+  el('circle', { r: 18.6, class: 'rim' }, svg);
+  el('circle', { r: 15.8, class: 'rim in' }, svg);
+  // (a mark on the rim for each side of the spell's own circle, as it is drawn in the meadow)
+  for (let k = 0; k < s.sides; k++) { const a = (k / s.sides) * TAU - Math.PI / 2; el('path', { d: `M${P(15.8, a)}L${P(18.6, a)}`, class: 'tick' }, svg); }
+  el('circle', { r: 18.6, class: 'gathered', pathLength: 1, transform: 'rotate(-90)' }, svg);
+  const g = el('g', { class: 'emblem', transform: 'scale(1.02)' }, svg);
+  for (const p of EMBLEMS[s.key] ?? []) el('path', { d: p.d, class: p.fill ? 'full' : p.dark ? 'dark' : p.thin ? 'thin' : '' }, g);
+  it.appendChild(svg);
+  // The painted medallion, over what is drawn here. If its picture is not there, the drawn one stands in for it.
+  const img = document.createElement('img');
+  img.alt = ''; img.draggable = false; img.decoding = 'async';
+  img.addEventListener('load', () => it.classList.add('painted'));
+  img.addEventListener('error', () => img.remove());
+  img.src = `${art}${s.art ?? i + 1}.webp`;
+  it.appendChild(img);
+  const bead = document.createElement('i'); bead.textContent = key ?? ''; it.appendChild(bead);
+  return it;
+}
+
+/**
+ * Fills `box` with the spells the staff carries (`bar`: which of `spells`, by key; without it, the first of them, as many as there are keys).
+ * Gives back `select(i)`, `charge(v)` (how far the spell in hand is gathered, 0 to 1), and `set(bar)` for when what
+ * is carried has changed.
+ */
+export function spellBar(box, spells, art = 'ui/', bar = spells.slice(0, KEYS.length).map((_, i) => i)) {
+  if (!box) return { select() {}, charge() {}, set() {} };
   box.innerHTML = '';
   const row = document.createElement('div'); row.className = 'row'; box.appendChild(row);
   const name = document.createElement('div'); name.className = 'name'; box.appendChild(name);
-  const items = spells.map((s, i) => {
-    const it = document.createElement('div');
-    it.className = 'spell'; it.style.setProperty('--c', s.colour);
-    const svg = el('svg', { viewBox: '-20 -20 40 40' }, null);
-    el('circle', { r: 18.6, class: 'disc' }, svg);
-    el('circle', { r: 18.6, class: 'rim' }, svg);
-    el('circle', { r: 15.8, class: 'rim in' }, svg);
-    // (a mark on the rim for each side of the spell's own circle, as it is drawn in the meadow)
-    for (let k = 0; k < s.sides; k++) { const a = (k / s.sides) * TAU - Math.PI / 2; el('path', { d: `M${P(15.8, a)}L${P(18.6, a)}`, class: 'tick' }, svg); }
-    el('circle', { r: 18.6, class: 'gathered', pathLength: 1, transform: 'rotate(-90)' }, svg);
-    const g = el('g', { class: 'emblem', transform: 'scale(1.02)' }, svg);
-    for (const p of EMBLEMS[s.key] ?? []) el('path', { d: p.d, class: p.fill ? 'full' : p.dark ? 'dark' : p.thin ? 'thin' : '' }, g);
-    it.appendChild(svg);
-    // The painted medallion, over what is drawn here. If its picture is not there, the drawn one stands in for it.
-    const img = document.createElement('img');
-    img.alt = ''; img.draggable = false; img.decoding = 'async';
-    img.addEventListener('load', () => it.classList.add('painted'));
-    img.addEventListener('error', () => img.remove());
-    img.src = `${art}${i + 1}.webp`;
-    it.appendChild(img);
-    const key = document.createElement('i'); key.textContent = i === 10 ? '-' : i === 11 ? '=' : i + 1; it.appendChild(key);
-    row.appendChild(it);
-    return it;
-  });
-  let now = -1, told = 0;
+  let items = [], on = [], now = -1, told = 0;
+  const lay = (to) => {
+    // (only a key whose spell has changed is made again: the rest stay as they are)
+    to.forEach((i, slot) => { if (on[slot] === i) return; const it = medallion(spells[i], i, art, KEYS[slot]); if (items[slot]) row.replaceChild(it, items[slot]); else row.appendChild(it); items[slot] = it; });
+    // (and a key there is no longer anything on has no medallion)
+    while (items.length > to.length) items.pop().remove();
+    on = [...to];
+    items[on.indexOf(now)]?.classList.add('on');
+  };
+  lay(bar);
   return {
     select(i) {
       if (i === now) return;
-      if (items[now]) { items[now].classList.remove('on'); items[now].style.removeProperty('--g'); }
+      const was = items[on.indexOf(now)];
+      if (was) { was.classList.remove('on'); was.style.removeProperty('--g'); }
       now = i; told = 0;
-      items[i]?.classList.add('on');
+      items[on.indexOf(i)]?.classList.add('on');
       name.textContent = spells[i]?.name ?? ''; name.style.setProperty('--c', spells[i]?.colour ?? '#fff');
       // (the name is written afresh each time, so that it is seen to change)
       name.classList.remove('in'); void name.offsetWidth; name.classList.add('in');
@@ -102,7 +123,8 @@ export function spellBar(box, spells, art = 'ui/') {
     charge(v) {
       v = Math.max(0, Math.min(1, v));
       if (Math.abs(v - told) < 0.01 && !(v === 0 && told !== 0)) return;
-      told = v; items[now]?.style.setProperty('--g', v.toFixed(2));
+      told = v; items[on.indexOf(now)]?.style.setProperty('--g', v.toFixed(2));
     },
+    set: lay,
   };
 }
