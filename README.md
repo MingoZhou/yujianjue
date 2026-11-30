@@ -79,8 +79,10 @@ M turns the sound on and off.
 
 **The sound has two parts, and only one of them is in this repo.**
 
-- **In the repo:** every sound is built in layers in `src/sound.js`, and each has a part made in code. Five footsteps
-  on grass (`public/sfx`, CC0) are here too. So a fresh copy plays and sounds, with nothing added.
+- **In the repo:** the sound is built in layers in `src/sound.js`. The first spells, footsteps and the meadow each
+  have a part made in code, and five footsteps on grass (`public/sfx`, CC0) are here too, so a fresh copy plays and
+  sounds in those, with nothing added. What came later (the Cleave, Gather's effects, a duel's sounds, the menus') is
+  recordings alone, and silent without them. The music (`public/music`, CC BY 4.0) is here.
 - **Not in the repo:** the published game also plays 68 recordings from the Sonniss GDC Game Audio Bundles, which make
   it sound far fuller. Their licence lets a game use them but does not let anyone pass the files on, so they are left
   out, and `.gitignore` keeps them out.

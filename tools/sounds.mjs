@@ -1,6 +1,7 @@
 // The recordings the demo lays over the sound it makes in code. They are from the Sonniss GDC Game Audio Bundles:
 // free to use in a game, but not to pass on as files, so they are not in this repo (MISSING_ASSETS.md). With none of
-// them the game still sounds: every sound has a part made in code (src/sound.js).
+// them the game still sounds, in part: the first spells, footsteps and the place have a part made in code
+// (src/sound.js), and what came later (the Cleave, Gather, a duel's sounds, the menus') is silent.
 //
 //   node tools/sounds.mjs fetch   downloads the 68 recordings, about 900 MB, one by one from Sonniss's official mirror
 //                                 into ./sonniss (skipping any already there), then cuts them

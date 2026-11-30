@@ -1,6 +1,7 @@
-// Sound. Every sound here is built from layers at the moment it is wanted, and each layer has a part made in code:
-// tones, noise shaped by filters, and the room they are heard in. Over those, where the files are there, go
-// recordings (public/audio, cut by tools/sounds.mjs; a game without them still sounds, thinner).
+// Sound. Every sound here is built from layers at the moment it is wanted. The first spells, footsteps and the place
+// have a part made in code: tones, noise shaped by filters, and the room they are heard in. Over those, where the
+// files are there, go recordings (public/audio, cut by tools/sounds.mjs; a game without them still sounds, thinner).
+// What came later (the Cleave, Gather, a duel's sounds, the menus') is recordings alone: silent without them.
 //
 // What everything passes through, in order: the world's sounds are mixed, hushed for the instant a blast lands,
 // dulled as ears are after one, pressed so that nothing clips, and let out. Two rooms are sent to: the air round
