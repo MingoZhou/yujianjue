@@ -64,7 +64,9 @@ Fire and wind are gathered while held and thrown when let go. Frost and growth p
 The explosion is held until it goes; the singularity stays open while held; the tornado follows where you aim.
 Time: a press stops everything where it is (you walk on); held, time winds back and what was broken mends; a press
 lets it go again from there.
-M turns the sound on and off.
+M turns the sound on and off. Settings (in the title's menu and the pause menu) has a slider for how loud all of it
+is and one for how fast the mouse turns the view, both kept from one visit to the next, and puts all of itself back
+as made.
 
 ## For agents: read this before changing or publishing it
 

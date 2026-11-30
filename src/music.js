@@ -13,13 +13,13 @@ export const PIECES = [
 export function createMusic({ base = 'music/' } = {}) {
   const a = new Audio();
   a.loop = true; a.preload = 'none'; a.volume = 0;
-  let piece = PIECES[0], want = false, off = false, quiet = false, hidden = false, waiting = false, last = performance.now();
+  let piece = PIECES[0], want = false, off = false, quiet = false, hidden = false, waiting = false, master = 1, last = performance.now();
   const should = () => want && !off && !quiet && !hidden;
   const begin = () => { waiting = false; a.play().catch(() => { waiting = true; }); };
   // (in and out over a second or two, never cut; stopped once it is silent)
   setInterval(() => {
     const now = performance.now(), dt = Math.min(0.2, (now - last) / 1000); last = now;
-    const to = should() ? piece.level : 0, v = a.volume;
+    const to = should() ? piece.level * master : 0, v = a.volume;
     if (to > v) { if (a.paused && !waiting) begin(); a.volume = Math.min(to, v + dt / 1.6 * piece.level); }
     else if (to < v) a.volume = Math.max(to, v - dt / 1.1 * piece.level);
     else if (to === 0 && !a.paused) a.pause();
@@ -36,6 +36,8 @@ export function createMusic({ base = 'music/' } = {}) {
     /** Turned off in the settings; and silenced with all other sound. */
     set off(v) { off = Boolean(v); }, set quiet(v) { quiet = Boolean(v); },
     set hidden(v) { hidden = Boolean(v); },
+    /** How loud, of how loud it was made (0 to 1): the player's own setting. Heard at once, not faded to. */
+    set master(v) { const k = Math.min(1, Math.max(0, Number(v) || 0)); if (master > 0 && a.volume > 0) a.volume = Math.min(1, a.volume * k / master); master = k; },
     /** A key or a click has been made: a page may now make sound. */
     wake() { if (waiting && should()) begin(); },
     get playing() { return !a.paused; },
@@ -55,7 +57,7 @@ export function createMusic({ base = 'music/' } = {}) {
 export function createHymn({ base = 'music/', file = 'agnus-dei-x.ogg', from = 40, level = 1, boost = 2.6, ctx = null } = {}) {
   const a = new Audio();
   a.preload = 'none'; a.src = base + file; a.volume = 0; a.loop = true;
-  let off = false, was = 'idle', v = 0, got = false, gain = null, tried = false;
+  let off = false, was = 'idle', v = 0, got = false, gain = null, tried = false, master = 1;
   const wire = () => {
     if (tried) return;
     tried = true;
@@ -72,6 +74,8 @@ export function createHymn({ base = 'music/', file = 'agnus-dei-x.ogg', from = 4
   return {
     /** Turned off with the rest of the music, in the settings. */
     set off(x) { off = Boolean(x); },
+    /** How loud, of how loud it was made (0 to 1): the player's own setting. */
+    set master(x) { master = Math.min(1, Math.max(0, Number(x) || 0)); },
     /** The spell has been taken up: the piece is fetched, so that it is there when it is cast. */
     ready() { if (!got) { got = true; a.preload = 'auto'; a.load(); } },
     /** Each frame: what Gather is doing, and whether all sound is silenced. */
@@ -83,7 +87,7 @@ export function createHymn({ base = 'music/', file = 'agnus-dei-x.ogg', from = 4
       const to = off || quiet ? 0 : ph === 'rise' ? 0.6 * level : ph === 'gather' ? level * (0.8 + 0.2 * g.heat) : ph === 'hush' || ph === 'fall' ? level : ph === 'after' ? level * 1.5 * Math.min(1, Math.max(0, (10 - g.landed) / 5)) : 0;
       // (in over a second or so; out in a tenth of one, if it is called off)
       v += (to - v) * Math.min(1, dt * (ph === 'after' ? 9 : to > v ? 1.3 : 12));
-      if (gain) gain.gain.value = Math.max(0, v) * boost * (g.loud ?? 1); else a.volume = Math.max(0, Math.min(1, v));
+      if (gain) gain.gain.value = Math.max(0, v) * boost * (g.loud ?? 1) * master; else a.volume = Math.max(0, Math.min(1, v * master));
       if (v < 0.004 && to === 0 && !a.paused) a.pause();
     },
     /** For the checks: what is playing, how far in, and how loud. */

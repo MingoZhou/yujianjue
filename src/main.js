@@ -518,16 +518,27 @@ if (!capture) {
   // (in a game with the mouse let go and no menu up, they are told how to take it up again)
   const told = () => { if (grab) grab.hidden = !(begun && !paused && !locked && !menu?.shown && !testing && device !== 'pad'); };
   // (what is kept from one visit to the next)
-  const SET = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto' };
+  // (`volume`: how loud all of it is, 0 to 1 along its slider, 1 as made. `mouse`: how fast the mouse turns the view,
+  // as a part of how it was made, 1 as made)
+  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1 };
+  const SET = { ...AS_MADE };
+  // The mouse's slider: from a tenth of how it was made to three times it, in steps that are finer below it (a
+  // mouse that counts many dots to the inch wants far less; few want more). As made stands near its middle.
+  const MOUSE = [...Array.from({ length: 19 }, (_, i) => 10 + 5 * i), ...Array.from({ length: 20 }, (_, i) => 110 + 10 * i)];
+  const mouseAt = () => { let best = 0; MOUSE.forEach((v, i) => { if (Math.abs(v - SET.mouse * 100) < Math.abs(MOUSE[best] - SET.mouse * 100)) best = i; }); return best; };
   const MENUS = [['paper', 'paper'], ['clicks', 'soft clicks'], ['balafon', 'a balafon'], ['off', 'none']];
   try { Object.assign(SET, JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}')); } catch { /* nothing kept */ }
+  if (!(SET.volume >= 0 && SET.volume <= 1)) SET.volume = 1;
+  if (!(SET.mouse >= 0.1 && SET.mouse <= 3)) SET.mouse = 1;
   const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['slow', 'gentle', 'as made', 'quick', 'fast'], look0 = input.sensitivity;
   const settle = () => {
-    if (sound) sound.quiet = !SET.sound;
-    if (music) { music.quiet = !SET.sound; music.off = !SET.music; music.piece = SET.piece; }
-    if (hymn) hymn.off = !SET.music;
+    // (half way along its slider is about half as loud to the ear, which is a quarter of the signal)
+    const loud = SET.volume * SET.volume;
+    if (sound) { sound.quiet = !SET.sound; sound.master = loud; }
+    if (music) { music.quiet = !SET.sound; music.off = !SET.music; music.piece = SET.piece; music.master = loud; }
+    if (hymn) { hymn.off = !SET.music; hymn.master = loud; }
     third = Boolean(SET.behind) && Boolean(me) && !q.has('first');
-    input.sensitivity = look0 * (LOOK[SET.look] ?? 1); input.padLook = LOOK[SET.look] ?? 1;
+    input.sensitivity = look0 * (LOOK[SET.look] ?? 1) * SET.mouse; input.padLook = LOOK[SET.look] ?? 1;
     try { localStorage.setItem('small-magic.settings', JSON.stringify(SET)); } catch { /* nowhere to keep it */ }
   };
   // (what only ?dev can change is as made for everyone else, whatever was kept from a visit with ?dev)
@@ -535,7 +546,7 @@ if (!capture) {
   // The title's music (music.js): on while the title is up, and waiting for the first key or click as all sound must.
   const music = !testing && !q.has('nosound') && !q.has('nomusic') ? createMusic() : null;
   if (music) { for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => music.wake()); onQuiet = (v) => { SET.sound = !v; music.quiet = v; }; }
-  lab.music = music;
+  lab.music = music; lab.sound = sound;
   if (!testing) settle();
   const BACK = { do: 'back', text: 'Back' };
   const key = (k, what) => `<i>${k}</i><span>${what}</span>`;
@@ -573,12 +584,15 @@ if (!capture) {
       title: 'Settings',
       lines: [
         { do: 'sound', text: 'Sound', value: SET.sound ? 'on' : 'off' },
+        { do: 'volume', text: 'Volume', slide: SET.volume, home: 1, value: `${Math.round(SET.volume * 100)}%`, off: !SET.sound },
         dev && { do: 'menus', text: 'Menu sounds', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? 'paper', off: !SET.sound },
         music && { do: 'music', text: 'Music', value: SET.music ? 'on' : 'off' },
         music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
         { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
+        { do: 'mouse', text: 'Mouse sensitivity', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
         dev && { do: 'look', text: 'Looking about', value: LOOKS[SET.look] ?? 'as made' },
         { do: 'padkind', text: 'Controller shown as', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
+        { do: 'defaults', text: 'Reset to defaults' },
         BACK,
       ],
     }),
@@ -625,6 +639,10 @@ if (!capture) {
       else if (act === 'pick') pickRules(l.rules);
       else if (act === 'sound') { SET.sound = !SET.sound; settle(); menu.draw(); }
       else if (act === 'music') { SET.music = !SET.music; settle(); menu.draw(); }
+      else if (act === 'volume') { const v = Math.min(1, Math.max(0, Math.round((l.to !== undefined ? l.to : SET.volume + 0.05 * l.by) * 20) / 20)); if (v !== SET.volume) { SET.volume = v; settle(); menu.draw(); } }
+      else if (act === 'mouse') { const n = MOUSE.length - 1, i = Math.min(n, Math.max(0, l.to !== undefined ? Math.round(l.to * n) : mouseAt() + l.by)); if (MOUSE[i] / 100 !== SET.mouse) { SET.mouse = MOUSE[i] / 100; settle(); menu.draw(); } }
+      // (all of Settings as it was made; what only ?dev shows is left as it is)
+      else if (act === 'defaults') { Object.assign(SET, AS_MADE, dev ? { menu: SET.menu, look: SET.look } : null); settle(); showDevice(); menu.draw(); }
       else if (act === 'menus') { const i = MENUS.findIndex(([k]) => k === SET.menu); SET.menu = MENUS[(i + 1) % MENUS.length][0]; settle(); menu.draw(); setTimeout(() => sound?.cue('menu', { what: 'choose', set: SET.menu }), 260); }
       else if (act === 'piece') { const all = music.pieces, i = all.findIndex((p) => p.id === SET.piece); SET.piece = all[(i + 1) % all.length].id; settle(); menu.draw(); }
       else if (act === 'view') { SET.behind = !SET.behind; settle(); menu.draw(); }
@@ -634,6 +652,7 @@ if (!capture) {
       else if (pages[act]) page(act);
     },
   }) : null;
+  lab.menu = menu;
   showDevice();
   // (what the menu shows follows what is going on with the other player)
   const draw = () => {
@@ -707,7 +726,7 @@ if (!capture) {
   // A pad, looked at every frame, even while the game is stopped: any of its buttons says it is what is in hand; in a
   // menu its d-pad or left stick moves, its bottom button chooses and its right one goes back; and Start stops the
   // game and starts it again (against another player, lays the menu over the fight and takes it off).
-  const was = { start: false, south: false, east: false, way: 0, since: 0, last: performance.now() };
+  const was = { start: false, south: false, east: false, way: 0, since: 0, side: 0, sideSince: 0, last: performance.now() };
   const padWatch = () => {
     const pad = testing || q.has('nopad') ? null : padNow();
     const now = performance.now(), dt = (now - was.last) / 1000; was.last = now;
@@ -722,6 +741,11 @@ if (!capture) {
       if (way !== was.way) { was.since = 0; if (way) menu.key({ code: way < 0 ? 'ArrowUp' : 'ArrowDown' }); }
       else if (way) { was.since += dt; if (was.since > 0.42) { was.since -= 0.13; menu.key({ code: way < 0 ? 'ArrowUp' : 'ArrowDown' }); } }
       was.way = way;
+      // (and left or right moves a slider, a step at a time and then, held, quickly)
+      const ax = pad?.axes[0] ?? 0, side = way ? 0 : down(14) || ax < -0.6 ? -1 : down(15) || ax > 0.6 ? 1 : 0;
+      if (side !== was.side) { was.sideSince = 0; if (side) menu.key({ code: side < 0 ? 'ArrowLeft' : 'ArrowRight' }); }
+      else if (side) { was.sideSince += dt; if (was.sideSince > 0.36) { was.sideSince -= 0.07; menu.key({ code: side < 0 ? 'ArrowLeft' : 'ArrowRight' }); } }
+      was.side = side;
       if (south && !was.south) menu.key({ code: 'Enter' });
       else if (east && !was.east) menu.key({ code: 'Escape' });
       else if (startDown && !was.start && begun) { if (paused) setPaused(false); else if (net?.playing) shut(); }

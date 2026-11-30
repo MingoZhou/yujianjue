@@ -54,6 +54,14 @@
       #lobby button.at::before { transform: rotate(45deg) scale(1); }
       #lobby button[disabled] { cursor: default; opacity: 0.34; }
       #lobby button.on { color: #ffe2a0; opacity: 0.9; }
+      #lobby button.slider .name { display: inline-block; min-width: 29vh; margin-right: 3vh; }
+      #lobby button .bar { display: inline-block; position: relative; vertical-align: middle; width: 24vh; height: 3vh; margin: -0.6vh 0 -0.2vh 0; cursor: ew-resize; touch-action: none; }
+      #lobby button .bar::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 0.28vh; margin-top: -0.14vh; border-radius: 0.2vh; background: rgba(246, 234, 208, 0.3); box-shadow: 0 0.2vh 1vh rgba(10, 7, 22, 0.8); }
+      #lobby button .bar b { position: absolute; top: 50%; width: 0.16vh; height: 1.1vh; margin: -0.55vh 0 0 -0.08vh; background: rgba(246, 234, 208, 0.55); }
+      #lobby button .bar i { position: absolute; left: 0; top: 50%; height: 0.28vh; margin-top: -0.14vh; border-radius: 0.2vh; background: #ffe2a0; box-shadow: 0 0 1vh rgba(255, 200, 110, 0.55); }
+      #lobby button .bar i::after { content: ''; position: absolute; right: -0.55vh; top: 50%; width: 1.1vh; height: 1.1vh; margin-top: -0.55vh; transform: rotate(45deg); background: #ffe2a0; box-shadow: 0 0 1.4vh 0.3vh rgba(255, 200, 110, 0.75); }
+      #lobby button[disabled] .bar { cursor: default; }
+      #lobby button.slider small { display: inline-block; min-width: 6vh; margin-left: 2.6vh; }
       #lobby button small { margin-left: 2vh; font-size: 1.9vh; font-style: italic; letter-spacing: 0.05em; color: #f1d9a4; opacity: 0.9; }
       #lobby p { margin: 0 0 1.3vh 4.4vh; max-width: 62vh; font-size: 2.1vh; line-height: 1.5; letter-spacing: 0.05em; opacity: 0.9; text-shadow: 0 0.2vh 1.2vh rgba(10, 7, 22, 0.9); }
       #lobby p.small { font-size: 1.75vh; font-style: italic; opacity: 0.7; }

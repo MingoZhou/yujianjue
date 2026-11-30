@@ -1308,14 +1308,18 @@ export function createSound({ offline = 0 } = {}) {
   // ---- what is watched, each frame
   let keyWas = null;
   let pitWas = 'idle', pitGust = false, pitHeard = null, galeWas = 'idle', flashWas = 0;
-  let was = 'idle', gustDue = false, brokeBefore = 0, debrisAt = 0, heard = null, volume = 1, quiet = false, T = 0, rendering = null;
+  let was = 'idle', gustDue = false, brokeBefore = 0, debrisAt = 0, heard = null, volume = 1, quiet = false, master = 1, T = 0, rendering = null;
+  // (what goes out: silenced, or as loud as it was made, times what the player has set in Settings)
+  const level = () => { const at = t(); out.gain.setTargetAtTime(quiet ? 0 : 0.9 * volume * master, at, 0.03); headOut.gain.setTargetAtTime(quiet ? 0 : 0.6 * master, at, 0.03); ui.gain.setTargetAtTime(quiet ? 0 : master, at, 0.03); };
   return {
     ctx, ready,
     /** The sound card wakes at the first key or click: until then a page may make no sound. */
     wake() { if (!offline && ctx.state === 'suspended') ctx.resume(); },
     sleep() { if (!offline && ctx.state === 'running') ctx.suspend(); },
-    get volume() { return volume; }, set volume(v) { volume = v; out.gain.setTargetAtTime(quiet ? 0 : 0.9 * v, t(), 0.03); },
-    get quiet() { return quiet; }, set quiet(v) { quiet = v; out.gain.setTargetAtTime(v ? 0 : 0.9 * volume, t(), 0.03); headOut.gain.setTargetAtTime(v ? 0 : 0.6, t(), 0.03); ui.gain.setTargetAtTime(v ? 0 : 1, t(), 0.03); },
+    get volume() { return volume; }, set volume(v) { volume = v; level(); },
+    get quiet() { return quiet; }, set quiet(v) { quiet = v; level(); },
+    /** How loud all of it is, of how loud it was made (0 to 1): the player's own setting. */
+    get master() { return master; }, set master(v) { master = Math.min(1, Math.max(0, Number(v) || 0)); level(); },
     /** The world's own sound turned well down (a pause, with a menu over it) and up again. */
     dull(v) { const at = t(); hush.gain.cancelScheduledValues(at); hush.gain.setTargetAtTime(v ? 0.16 : 1, at, 0.09); },
     cue, stepsAt,
