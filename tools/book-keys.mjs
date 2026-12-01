@@ -11,7 +11,7 @@ const port = process.argv[2] ?? '5556';
 const b = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'] });
 let bad = 0;
 const check = (ok, what, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'FAIL '} ${what}${more ? `: ${more}` : ''}`); };
-const NAMES = ['fire', 'frost', 'wind', 'growth', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith'];
+const NAMES = ['fire', 'frost', 'wind', 'growth', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith', 'doom'];
 try {
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
@@ -26,7 +26,7 @@ try {
   const away = () => p.evaluate(() => { const at = window.lab.book.point; window.dispatchEvent(new MouseEvent('mousemove', { movementX: Math.round(innerWidth * 0.97 - at.x), movementY: Math.round(innerHeight * 0.5 - at.y) })); });
   const tick = (ms = 160) => p.waitForTimeout(ms);
   let s = await st();
-  check(!s.shown && s.bar === 'fire frost explosion singularity tornado time cleave gather zenith', 'nine are carried as made, Wind and Growth are not', s.bar);
+  check(!s.shown && s.bar === 'fire doom explosion singularity tornado time cleave gather zenith', 'nine are carried as made, Frost, Wind and Growth are not', s.bar);
   await p.keyboard.press('Tab'); await tick(500); s = await st(); check(s.shown && s.at === 'fire', 'Tab: the book is up, on the spell in hand', JSON.stringify({ shown: s.shown, at: s.at }));
   await tick(900); s = await st(); check(s.shown, 'and it stays up with nothing held', String(s.shown));
   await toSpell('tornado'); await tick(); s = await st(); check(s.pointed === 'tornado', 'the mouse moves the light to a spell', String(s.pointed));
@@ -38,7 +38,7 @@ try {
   check(s.shown && s.asking && s.hand === 'tornado', 'a click on Growth, which has no key: the wheel of keys asks which, and the book waits', JSON.stringify({ asking: s.asking, hand: s.hand }));
   await toKey(1); await tick(); s = await st(); check(s.picked === 1, 'the light on the second key of the wheel', String(s.picked));
   await p.mouse.down(); await tick(60); await p.mouse.up(); await tick(400); s = await st();
-  check(!s.shown && s.hand === 'growth' && s.bar.split(' ')[1] === 'growth' && !s.bar.includes('frost'), 'clicked: Growth is on that key and in hand, Frost has come off, and the book is shut', JSON.stringify({ hand: s.hand, bar: s.bar }));
+  check(!s.shown && s.hand === 'growth' && s.bar.split(' ')[1] === 'growth' && !s.bar.includes('doom'), 'clicked: Growth is on that key and in hand, Doom has come off, and the book is shut', JSON.stringify({ hand: s.hand, bar: s.bar }));
   // pressed on one with no key, carried to a key, let go: the same in one move
   await p.keyboard.press('Tab'); await tick(400); await toSpell('wind'); await tick();
   await p.mouse.down(); await tick(250); s = await st(); const asked = s.asking;

@@ -141,6 +141,18 @@ export const NOTES = {
     then: 'then mind the landing.',
     foot: ['wizard', 'me, coming down.'],
   },
+  doom: {
+    tried: [['Oops', 'too honest.'], ['The End', 'it was not. somehow.']],
+    warn: 'DO NOT SAY IT.', after: '(I said it.)',
+    pet: ['hen', 'hen. went up. came back cross.'],
+    red: 'everything goes up. then it is all back. NOBODY knows why.',
+    count: ['times I meant it:', 0],
+    gold: 'said quietly, it is worse.',
+    side: 'the other wizard still will not speak to me.',
+    then: 'then act surprised.',
+    foot: ['wizard', 'me, falling back in.'],
+    by: { say: 'do not.', ink: 'red' },
+  },
   gather: {
     tried: [['Moon', 'no.'], ['The Big Lift', 'no.']],
     warn: 'do NOT stand under it.', after: '(the hill is shorter now.)',

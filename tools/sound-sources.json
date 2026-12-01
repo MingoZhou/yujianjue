@@ -270,5 +270,25 @@
   "clang": {
     "url": "https://ftpmirror.your.org/pub/misc/sonniss2020/individual/SmartSoundFX%20%3F%20Medieval/SWORD%20Hit%20Metal%2002.wav",
     "bytes": 422236
+  },
+  "gale": {
+    "url": "https://ftpmirror.your.org/pub/misc/sonniss2018/individual/Ivo%20Vicic%20-%20Bora%20wind%20-%20European%20local%20wind/03%20Wind_grass_%20strong_hurricane%20blast%203.wav",
+    "bytes": 46176972
+  },
+  "riser": {
+    "url": "https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Federico%20Soler%20Fernandez%20-%20Effective%20Trailer%20Risers/Riser%20078.wav",
+    "bytes": 3457146
+  },
+  "braam": {
+    "url": "https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Federico%20Soler%20Fernandez%20-%20Effective%20Trailer%20Braams/Braam%20004%20(D).wav",
+    "bytes": 3457852
+  },
+  "downer": {
+    "url": "https://ftpmirror.your.org/pub/misc/sonniss2020/individual/Federico%20Soler%20Fernandez%20-%20Effective%20Trailer%20Downers/Downer%20013.wav",
+    "bytes": 3421154
+  },
+  "impact": {
+    "url": "https://ftpmirror.your.org/pub/misc/sonniss2019/individual/3maze%20-%20IMPACTUS/mixed_impact_013.wav",
+    "bytes": 1554306
   }
 }

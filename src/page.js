@@ -14,11 +14,11 @@ export function createPage(renderer, samples = 4) {
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uNova: { value: new THREE.Vector4() }, uNovaAt: { value: new THREE.Vector3(0.5, 0.5, 0.1) }, uSear: { value: new THREE.Vector4() }, uSearB: { value: new THREE.Vector4() }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDust: { value: new THREE.Vector4() }, uDustB: { value: new THREE.Vector4(10, 0, 0, 8) }, uDustCam: { value: new THREE.Vector3() }, uDustInvVP: { value: new THREE.Matrix4() }, uDustNF: { value: new THREE.Vector2(0.12, 6000) } },
+    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uNova: { value: new THREE.Vector4() }, uNovaAt: { value: new THREE.Vector3(0.5, 0.5, 0.1) }, uSear: { value: new THREE.Vector4() }, uSearB: { value: new THREE.Vector4() }, uCutLine: { value: new THREE.Vector4() }, uCutFx: { value: new THREE.Vector4() }, uCutRing: { value: new THREE.Vector2() }, uCutDraw: { value: new THREE.Vector4() }, uCutWorld: { value: new THREE.Vector4() }, uCutWorldN: { value: new THREE.Vector4(0, 1, 0, 0) }, uCutInvVP: { value: new THREE.Matrix4() }, uCutCam: { value: new THREE.Vector3() }, uCutMid: { value: new THREE.Vector3(0, 0, 1) }, uCutDome: { value: new THREE.Vector2(0.5, 0.5) }, uCutStep: { value: new THREE.Vector4() }, tRunes: { value: null }, uDoom: { value: 0 }, uDoomWarm: { value: 0 }, uRewind: { value: 0 }, uWave: { value: 9 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uHoleTint: { value: new THREE.Vector3(0.45, 0.25, 1.0) }, uHoleRim: { value: new THREE.Vector3(3.4, 2.9, 2.4) }, uInkTint: { value: new THREE.Vector3(1, 1, 1) }, uHoleLook: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleFlare: { value: new THREE.Vector4(1, 0, 3, 0) }, uHoleWind: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleMore: { value: new THREE.Vector4(1, 0, 0, 0) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDust: { value: new THREE.Vector4() }, uDustB: { value: new THREE.Vector4(10, 0, 0, 8) }, uDustCam: { value: new THREE.Vector3() }, uDustInvVP: { value: new THREE.Matrix4() }, uDustNF: { value: new THREE.Vector2(0.12, 6000) } },
     vertexShader: QUAD,
     fragmentShader: /* glsl */ `
       precision highp float;
-      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform vec4 uCutLine; uniform vec4 uCutFx; uniform vec2 uCutRing; uniform vec4 uCutDraw; uniform vec4 uCutWorld; uniform vec4 uCutWorldN; uniform mat4 uCutInvVP; uniform vec3 uCutCam; uniform vec3 uCutMid; uniform vec2 uCutDome; uniform vec4 uCutStep; uniform sampler2D tRunes; uniform float uDoom; uniform float uDoomWarm; uniform float uRewind; uniform float uWave; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
+      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform vec4 uCutLine; uniform vec4 uCutFx; uniform vec2 uCutRing; uniform vec4 uCutDraw; uniform vec4 uCutWorld; uniform vec4 uCutWorldN; uniform mat4 uCutInvVP; uniform vec3 uCutCam; uniform vec3 uCutMid; uniform vec2 uCutDome; uniform vec4 uCutStep; uniform sampler2D tRunes; uniform float uDoom; uniform float uDoomWarm; uniform float uRewind; uniform float uWave; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uHoleTint; uniform vec3 uHoleRim; uniform vec3 uInkTint; uniform vec4 uHoleLook; uniform vec4 uHoleFlare; uniform vec4 uHoleWind; uniform vec4 uHoleMore; uniform vec3 uDoomCol; uniform float uDoomKeep;
       in vec2 vUv;
       layout(location = 0) out vec4 outC;
       uniform vec4 uSear; uniform vec4 uSearB; uniform vec4 uNova; uniform vec3 uNovaAt;
@@ -255,7 +255,61 @@ export function createPage(renderer, samples = 4) {
         if (hback > 0.5) {
           float hpx = 1.5 / uSize.y, ho = (hl - uHoleB.x * 1.07) / (uHoleB.x * 0.04 + hpx);
           c *= smoothstep(uHoleB.x - hpx, uHoleB.x + hpx, hl);
-          c += (vec3(3.4, 2.9, 2.4) * exp(-ho * ho) + vec3(0.45, 0.25, 1.0) * exp(-max(hl - uHoleB.x, 0.0) / (uHoleB.x * 0.7)) * 0.3 * step(uHoleB.x, hl)) * uHole.w;
+          c += (uHoleRim * exp(-ho * ho) + uHoleTint * exp(-max(hl - uHoleB.x, 0.0) / (uHoleB.x * 0.7)) * 0.3 * step(uHoleB.x, hl)) * uHole.w;
+          // Doom's hole is painted, flat and by hand: round the black a band of cream, round that a band of red, and
+          // red light going out into the sky; to either side a long point of red; all of it redrawn a few times a
+          // second, never quite the same. Before it there is a glint, a small star of red; and as it opens, a burst
+          // of scribbled dabs round a black blot.
+          if (uHoleLook.x > 0.0 || uHoleLook.y > 0.0 || uHoleLook.z > 0.0) {
+            float bt = floor(uHoleLook.w), ha = atan(hd.y, hd.x), turnA = ha / 6.2831853 + 0.5;
+            if (uHoleLook.x > 0.0) {
+              float Rp = max(uHoleB.x, 1e-5), e = hl / Rp, NA = 14.0, xa = turnA * NA, ia = floor(xa), fa = xa - ia; fa = fa * fa * (3.0 - 2.0 * fa);
+              float wob = mix(hash(vec2(mod(ia, NA), bt + 1.0)), hash(vec2(mod(ia + 1.0, NA), bt + 1.0)), fa) - 0.5;
+              vec2 ax2 = uHoleFlare.xy; float al = abs(dot(hd, ax2)) / Rp, ac = abs(dot(hd, vec2(-ax2.y, ax2.x))) / Rp, len = uHoleFlare.z * (1.0 + 0.06 * wob);
+              float sw = max(0.0, 1.0 - (al - 0.6) / max(len - 0.6, 0.01)); sw = 0.8 * sw * sw;
+              float spike = al > 0.5 ? (1.0 - smoothstep(sw * 0.7, sw, ac)) * uHoleFlare.w : 0.0, core = al > 0.5 ? (1.0 - smoothstep(sw * 0.2, sw * 0.34, ac)) * uHoleFlare.w : 0.0;
+              float cream = 1.0 - smoothstep(1.14 + 0.05 * wob, 1.18 + 0.05 * wob, e), redb = 1.0 - smoothstep(1.38 + 0.12 * wob, 1.45 + 0.12 * wob, e);
+              float out0 = smoothstep(Rp - hpx, Rp + hpx, hl);
+              vec3 pc = c + vec3(0.8, 0.02, 0.1) * exp(-max(e - 1.3, 0.0) / 0.6) * 0.5 * out0;
+              pc = mix(pc, vec3(1.05, 0.06, 0.13), max(redb, spike) * out0);
+              pc = mix(pc, vec3(3.3, 1.6, 1.5), core * (1.0 - smoothstep(1.1, 2.4, al)) * out0);
+              pc = mix(pc, vec3(3.4, 3.1, 2.7), cream * out0);
+              c = mix(c, pc, uHoleLook.x);
+            }
+            if (uHoleLook.y > 0.0) {
+              vec2 gs = abs(hd) / (0.05 * uHoleLook.y + 1e-4); float star = max(0.0, 1.0 - (sqrt(gs.x) + sqrt(gs.y)));
+              c += vec3(1.0, 0.08, 0.12) * (smoothstep(0.0, 0.1, star) * 1.4 + exp(-hl / 0.07) * 0.3) * min(1.0, uHoleLook.y);
+              c = mix(c, vec3(3.3, 2.6, 2.4), smoothstep(0.45, 0.6, star));
+            }
+            if (uHoleLook.z > 0.0) {
+              // (a ball of short scribbled dabs, in rings, never the same two redrawings running; and in its middle a
+              // ragged blot of black, which may be drawn out sideways)
+              float rad = hl / uHoleLook.z, dab = 0.0;
+              for (int r = 0; r < 4; r++) {
+                float fr = float(r), cells = 17.0 + 10.0 * fr, ta = turnA + 0.37 * fr + 0.13 * hash(vec2(fr, bt));
+                float ci = floor(ta * cells), fc = fract(ta * cells), rj = hash(vec2(ci + 31.0 * fr, bt));
+                float d0 = 0.16 + 0.2 * fr + 0.1 * rj, d1 = d0 + 0.1 + 0.13 * hash(vec2(ci, bt + 3.0 + fr));
+                dab = max(dab, step(0.34, hash(vec2(ci + 17.0 * fr, bt + 7.0))) * step(d0, rad) * step(rad, d1) * step(0.24, fc) * step(fc, 0.76));
+              }
+              c = mix(c, vec3(1.05, 0.06, 0.12), dab * uHoleMore.x);
+              if (uHoleWind.z > 0.0) {
+                float brad = length(vec2(hd.x / (1.0 + uHoleWind.w), hd.y)) / uHoleLook.z, rj0 = hash(vec2(floor(turnA * 18.0), bt));
+                c *= smoothstep(uHoleWind.z * (0.82 + 0.36 * rj0), uHoleWind.z * (0.9 + 0.36 * rj0) + 0.01, brad);
+              }
+            }
+          }
+        }
+        // (Doom's wind: a few long soft strokes going round the hole and in, laid over everything, as on a cel)
+        if (uHoleWind.x > 0.0) {
+          vec2 wp = vec2(hd.x, hd.y / 0.46); float wr = length(wp), wa = atan(wp.y, wp.x), acc = 0.0;
+          // (each a part of a turn only, thick in its middle and gone to nothing at its ends, and nearer the hole at its head than at its tail)
+          for (int i = 0; i < 5; i++) {
+            float fi = float(i), along = fract((wa + uHoleWind.y * (0.7 + 0.21 * fi) + fi * 2.4) / 6.2831853);
+            float win = smoothstep(0.0, 0.1, along) * (1.0 - smoothstep(0.15, 0.36, along));
+            float rs = (0.22 + 0.21 * fi) * (1.16 - 0.55 * along), th = (0.03 + 0.02 * fi) * win;
+            acc = max(acc, win * (1.0 - smoothstep(th * 0.12, th, abs(wr - rs))));
+          }
+          c = mix(c, vec3(1.0, 0.72, 0.78), acc * 0.3 * uHoleWind.x);
         }
         // by a fire everything is seen a little through its light
         // (the eye closes down for it: all else is darker and redder, and the fire itself still white)
@@ -291,8 +345,14 @@ export function createPage(renderer, samples = 4) {
           // (and the burst itself: a hard disc of light at the place)
           k = max(k, 1.0 - smoothstep(0.0, 0.006, sl - (uInk > 0.0 ? 0.07 : 0.13)));
           k = mix(k, 1.0 - k, ray);
-          c = uInk > 0.0 ? vec3(k) : vec3(1.0 - k);
+          c = (uInk > 0.0 ? vec3(k) : vec3(1.0 - k)) * uInkTint;
         } else c = mix(c, vec3(1.0, 0.97, 0.9), uWhite);
+        // (Doom's one frame of the negative: nothing but black, and where the hole will be a disc of pale green with its two points)
+        if (uHoleMore.y > 0.5) {
+          float Rn = max(uHoleMore.z, 1e-4), al = abs(dot(hd, uHoleFlare.xy)) / Rn, ac = abs(dot(hd, vec2(-uHoleFlare.y, uHoleFlare.x))) / Rn;
+          float sw = max(0.0, 1.0 - (al - 0.6) / 2.6); sw = 0.5 * sw * sw;
+          c = vec3(0.42, 1.0, 0.78) * max(1.0 - smoothstep(Rn - 1.5 / uSize.y, Rn + 1.5 / uSize.y, hl), al > 0.5 ? 1.0 - smoothstep(sw * 0.8, sw, ac) : 0.0);
+        }
         c *= 1.0 - (0.3 + 0.25 * uDoom) * pow(length(vUv - 0.5) * 1.25, 3.0);
         // Zenith's instant (zenith.js, nova), in the sun's own colours: (1) white, the world in flat black, black
         // lines of speed from where it struck; (2) black, the place a disc of light with rays of gold, the world's
@@ -455,16 +515,38 @@ export function createPage(renderer, samples = 4) {
     /** The colour the day goes dark to. */
     doomTint(r, g, b, keep = 0.05) { print.uniforms.uDoomCol.value.set(r, g, b); print.uniforms.uDoomKeep.value = keep; },
     /** A singularity as the eye sees it: at a place in the world, of so great a radius (m), so strongly there (0 none), and how hard the view is drawn to it. */
-    hole(camera, place, radius, power, pull, front = 0, back = 0) {
+    /** (`deep`: what stands within so many metres in front of it is gone into it too. `tint`, `rim`: the colour of the glow about it and of the thin ring at its edge, where they are not a singularity's.) */
+    hole(camera, place, radius, power, pull, front = 0, back = 0, deep = 0, tint = null, rim = null) {
       const u = print.uniforms.uHole.value, b = print.uniforms.uHoleB.value;
+      if (tint) print.uniforms.uHoleTint.value.set(tint[0], tint[1], tint[2]); else print.uniforms.uHoleTint.value.set(0.45, 0.25, 1.0);
+      if (rim) print.uniforms.uHoleRim.value.set(rim[0], rim[1], rim[2]); else print.uniforms.uHoleRim.value.set(3.4, 2.9, 2.4);
       v.copy(place).project(camera);
       if (power <= 0 || v.z > 1 || v.z < -1) { u.w = 0; b.z = 0; return; }
       const k = 1 / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(camera.position.distanceTo(place), 1));
       u.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, radius * 1.6 * k, power); b.set(radius * k, v.z * 0.5 + 0.5, pull, 0);
       // (`back`: only what is so much further off than the place is bent: a thing that stands there itself is left as it is)
       print.uniforms.uHoleC.value.set(camera.near, camera.far, radius, -v.copy(place).applyMatrix4(camera.matrixWorldInverse).z + back);
+      if (deep > 0) { const far = v.copy(camera.position).sub(place).length(); if (far > deep + camera.near * 4) { v.multiplyScalar(deep / far).add(place).project(camera); b.y = v.z * 0.5 + 0.5; } else b.y = 0; }
+    },
+    /**
+     * Doom's hole, painted (after `hole`, which says where it is and how big): `on` how wholly it is the painted
+     * one; `glint` the star before it (its size, 0 none); `burst` the scribbled burst as it opens (its radius in
+     * heights of the view, 0 none); `boil` which redrawing this is; `tilt`, `long`, `points` the two points of red
+     * light (their slant, how many radii long, how strongly); `wind`, `spin` the strokes of wind going round it.
+     * With nothing, none of it.
+     */
+    holeLook(o = null) {
+      const u = print.uniforms;
+      if (!o) { u.uHoleLook.value.set(0, 0, 0, 0); u.uHoleFlare.value.w = 0; u.uHoleWind.value.set(0, 0, 0, 0); u.uHoleMore.value.set(1, 0, 0, 0); return; }
+      u.uHoleLook.value.set(o.on ?? 0, o.glint ?? 0, o.burst ?? 0, o.boil ?? 0);
+      u.uHoleFlare.value.set(Math.cos(o.tilt ?? 0), Math.sin(o.tilt ?? 0), o.long ?? 3, o.points ?? 0);
+      // (`blot`: how big the black in the burst's middle is, of the burst; `wide`: how far it is drawn out sideways; `dabs`: how plainly the burst's dabs stand; `negative`: this frame is the negative, with a disc so big, in heights of the view)
+      u.uHoleWind.value.set(o.wind ?? 0, o.spin ?? 0, o.blot ?? 0, o.wide ?? 0);
+      u.uHoleMore.value.set(o.dabs ?? 1, o.negative ? 1 : 0, o.negative ?? 0, 0);
     },
     set ink(v) { print.uniforms.uInk.value = v; },
+    /** The colour the ink frames are in, where it is not white: (r, g, b). */
+    inkTint(r = 1, g = 1, b = 1) { print.uniforms.uInkTint.value.set(r, g, b); },
     /** The Cleave (cleave.js → post): its line on the screen, which beat of its instant, the ring as it is let go, the colours parting, and its rings. */
     cleave(o) {
       const u = print.uniforms;

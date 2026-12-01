@@ -100,16 +100,16 @@ it is hidden.
 
 - **In the repo:** the sound is built in layers in `src/sound.js`. The first spells, footsteps and the meadow each
   have a part made in code, and five footsteps on grass (`public/sfx`, CC0) are here too, so a fresh copy plays and
-  sounds in those, with nothing added. What came later (the Cleave, Gather's and Zenith's effects, a duel's sounds, the menus') is
+  sounds in those, with nothing added. What came later (the Cleave, Gather's, Zenith's and Doom's effects, a duel's sounds, the menus') is
   recordings alone, and silent without them. The music (`public/music`, CC BY 4.0) is here.
-- **Not in the repo:** the published game also plays 68 recordings from the Sonniss GDC Game Audio Bundles, which make
+- **Not in the repo:** the published game also plays 73 recordings from the Sonniss GDC Game Audio Bundles, which make
   it sound far fuller. Their licence lets a game use them but does not let anyone pass the files on, so they are left
   out, and `.gitignore` keeps them out.
 
 To get them, **ask the person first** (it downloads about 900 MB from Sonniss's official mirror), then:
 
 ```sh
-node tools/sounds.mjs fetch    # downloads the 68 recordings and cuts them into public/audio (needs ffmpeg)
+node tools/sounds.mjs fetch    # downloads the 73 recordings and cuts them into public/audio (needs ffmpeg)
 node tools/sounds.mjs check    # lists every sound file as ok or MISSING; exits 0 when all are there
 npm run build
 ```
@@ -135,10 +135,10 @@ Node 20 or later. `dist/` is what is published: `index.html` at its top, every p
 | `src/main.js` | the page: loading, the title and its menus, the one clock, pause, what is drawn each frame |
 | `src/duel.js`, `src/duel-hud.js`, `src/net.js` | the duel: its rules, both wizards and the rival's mind; what is shown of it; another player over Patch's rooms |
 | `src/wizard.js`, `src/wall.js`, `src/stroke.js` | the figure and how his moves are mixed; the wall of stone; lightning |
-| `src/menu.js`, `src/pads.js`, `src/music.js` | the menus, a controller's marks, the title's music, Gather's choir and Zenith's anthem |
+| `src/menu.js`, `src/pads.js`, `src/music.js` | the menus, a controller's marks, the title's music, Gather's choir, Zenith's anthem and Doom's cue |
 | `src/quality.js` | the measures of quality (low, medium, high) and what each is made of; `regrade` and `findGrade` in `src/main.js` change it and find it |
 | `src/meadow/world.js`, `src/structures.js` | the meadow, its trees, and the hamlet built piece by piece; `world.dig`, `gash` and `cap` are the ground being dug, a ravine cut and a hilltop taken off; `world.slide` moves what was taken off, as blocks worked out by hand, not by the engine; grass rides them (`PLACE` in `src/grass.js`) |
-| `src/spells.js` | casting; `blast.js`, `hole.js`, `twister.js`, `cleave.js`, `gather.js`, `zenith.js`, `giant.js` are the explosion, the singularity, the tornado, the Cleave, Gather, Zenith, and the Colossus (a twelfth spell, not finished: a giant who brings his staff down; only with `?colossus` in the address) |
+| `src/spells.js` | casting; `blast.js`, `hole.js`, `twister.js`, `cleave.js`, `gather.js`, `zenith.js`, `doom.js`, `giant.js` are the explosion, the singularity, the tornado, the Cleave, Gather, Zenith, Doom, and the Colossus (a thirteenth spell, not finished: a giant who brings his staff down; only with `?colossus` in the address) |
 | `src/time.js` | the spell of time: what is written down as the world runs, and how it is put back |
 | `src/fire.js`, `src/flames.js`, `src/billows.js`, `src/fx.js` | fire that spreads, its flames, an explosion's billows, and every particle |
 | `src/ruin.js`, `src/physics/`, `vendor/three-avbd` | destruction: what breaks, the engine that works it out, and what rests until it is touched; where the ground is dug its solid floor is laid again as tiles (`relay`), and sods and clods are thrown out as pieces (`heave`) |

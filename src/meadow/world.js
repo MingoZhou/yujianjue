@@ -317,10 +317,10 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   await turn();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') }, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0.023) }, uBlow: { value: new THREE.Vector4(0, 1, 0, 0) }, uBlowK: { value: 0 } },
+    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') }, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0.023) }, uDoomSky: { value: new THREE.Vector4(0, 1, 0, 0) }, uDoomB: { value: new THREE.Vector4(0.1, 0, 0, 0) }, uBlow: { value: new THREE.Vector4(0, 1, 0, 0) }, uBlowK: { value: 0 } },
     vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec4 uEclipse; uniform vec4 uBlow; uniform float uBlowK; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
+      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec4 uEclipse; uniform vec4 uDoomSky; uniform vec4 uDoomB; uniform vec4 uBlow; uniform float uBlowK; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
@@ -369,6 +369,23 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
           col += vec3(1.0, 0.95, 0.86) * crown * uEclipse.y;
           col = mix(col, dot(col, vec3(0.3, 0.5, 0.2)) * vec3(1.25, 0.95, 0.6), uEclipse.z * 0.5 * (1.0 - 0.6 * pow(ts, 1.5)));
           col += vec3(1.0, 0.8, 0.42) * uEclipse.z * (pow(ts, 5.0) * 0.62 * (0.15 + 0.85 * rays) + pow(ts, 16.0) * 0.5);
+        }
+        if (uDoomSky.w > 0.0) {
+          // (Doom: the sky goes to one flat crimson, as a stain that spreads from the place in it where the hole will
+          // be, its edge ragged: brightest about that place, deepening away from it to near black behind. What clouds
+          // there were are only a little lighter in it. Long soft strokes of paler red are wound in about the place.)
+          float R = uDoomB.x; vec3 ax = uDoomSky.xyz;
+          float ang = acos(clamp(dot(d, ax), -1.0, 1.0));
+          vec3 dx = normalize(cross(ax, vec3(0.0, 1.0, 0.0))), dy = cross(dx, ax);
+          float phi = atan(dot(d, dy), dot(d, dx)), reach = uDoomSky.w * 3.7;
+          float k = (1.0 - smoothstep(reach - 0.3, reach, ang + 0.16 * (fbm(vec2(cos(phi), sin(phi)) * 2.6 + 3.0) - 0.5))) * smoothstep(0.0, 0.04, uDoomSky.w);
+          vec3 red = mix(vec3(0.3, 0.005, 0.05), vec3(0.115, 0.003, 0.032), smoothstep(0.1, 1.4, ang));
+          red = mix(red, vec3(0.03, 0.002, 0.024), smoothstep(1.3, 2.9, ang) * 0.85) * (0.72 + 0.28 * smoothstep(0.0, 0.3, d.y));
+          red = mix(red, red * 1.5 + vec3(0.03, 0.0, 0.012), c * 0.3);
+          float turn = phi + 2.2 * log(ang + 0.05) + uDoomB.y, v = log(ang + 0.05) * 1.5 - uDoomB.y * 0.16;
+          float st = fbm(vec2(cos(turn), sin(turn)) * 0.9 + vec2(v * 2.2, -v * 1.3) + 4.0);
+          red = mix(red, vec3(0.6, 0.17, 0.27), smoothstep(0.55, 0.68, st) * 0.4 * uDoomB.w * (1.0 - smoothstep(1.2, 2.4, ang)) * smoothstep(R * 1.4, R * 1.4 + 0.12, ang));
+          col = mix(col, red, k);
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -1326,11 +1343,30 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
       sky.material.uniforms.uEclipse.value.set(clear, cover, gold, wide);
       if (cover === world_.covered) return;
       world_.covered = cover;
-      const L = (world_.day ??= { sun: U.uSunCol.value.clone(), sky: U.uSkyCol.value.clone(), haze: U.uHaze.value.clone(), hazeSun: U.uHazeSun.value.clone(), dSun: new THREE.Color(0.14, 0.105, 0.07), dSky: new THREE.Color(0.085, 0.105, 0.2), dHaze: new THREE.Color(0.1, 0.12, 0.2), dHazeSun: new THREE.Color(0.5, 0.33, 0.19) });
+      const L = world_.dayOf();
       U.uSunCol.value.copy(L.sun).lerp(L.dSun, cover); U.uSkyCol.value.copy(L.sky).lerp(L.dSky, cover);
       U.uHaze.value.copy(L.haze).lerp(L.dHaze, cover); U.uHazeSun.value.copy(L.hazeSun).lerp(L.dHazeSun, cover);
     },
     covered: 0,
+    dayOf() { return (world_.day ??= { sun: U.uSunCol.value.clone(), sky: U.uSkyCol.value.clone(), haze: U.uHaze.value.clone(), hazeSun: U.uHazeSun.value.clone(), dSun: new THREE.Color(0.14, 0.105, 0.07), dSky: new THREE.Color(0.085, 0.105, 0.2), dHaze: new THREE.Color(0.1, 0.12, 0.2), dHazeSun: new THREE.Color(0.5, 0.33, 0.19) }); },
+    /**
+     * Doom: how far the day has gone to blood (0 to 1: the sky, and the light on everything under it); which way
+     * from the eye the place in the sky is that it is wound in about (`dir`), how big that is as the eye sees it
+     * (`wide`, its half-width in radians), how far round the sky has been wound (`spin`), and how bright the last
+     * light at its edge is (`rim`).
+     */
+    doom(k, dir = null, wide = 0.1, spin = 0, rim = 1, lit = k) {
+      const u = sky.material.uniforms;
+      if (dir) u.uDoomSky.value.set(dir.x, dir.y, dir.z, k); else u.uDoomSky.value.w = k;
+      u.uDoomB.value.set(wide, spin, 0, rim);
+      // (`k`: how far over the sky it has spread; `lit`: how far the light on everything has gone with it; `rim`: how strongly the strokes of wind are in the sky)
+      if (lit === world_.doomed) return;
+      world_.doomed = lit; k = lit;
+      const L = world_.dayOf(), D = (world_.blood ??= { sun: new THREE.Color(0.8, 0.075, 0.17), sky: new THREE.Color(0.2, 0.026, 0.075), haze: new THREE.Color(0.11, 0.006, 0.03), hazeSun: new THREE.Color(0.4, 0.03, 0.08) });
+      U.uSunCol.value.copy(L.sun).lerp(D.sun, k); U.uSkyCol.value.copy(L.sky).lerp(D.sky, k);
+      U.uHaze.value.copy(L.haze).lerp(D.haze, k); U.uHazeSun.value.copy(L.hazeSun).lerp(D.hazeSun, k);
+    },
+    doomed: 0,
     /** Gather's landing: the clouds are gone within so wide a circle of the sky (radians) about a way, so wholly (0 to 1). */
     blow(dir, wide, k) { const u = sky.material.uniforms; u.uBlow.value.set(dir.x, dir.y, dir.z, wide); u.uBlowK.value = k; },
     /**

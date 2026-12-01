@@ -22,14 +22,14 @@ try {
   const hold = (name, down = true) => p.evaluate(([i, down]) => { const x = window.pretend.buttons[i]; x.pressed = down; x.touched = down; x.value = down ? 1 : 0; }, [B[name], down]);
   const press = async (name, ms = 90) => { await hold(name, true); await p.waitForTimeout(ms); await hold(name, false); await p.waitForTimeout(110); };
   const stick = (x, y) => p.evaluate(([x, y]) => { window.pretend.axes[0] = x; window.pretend.axes[1] = y; }, [x, y]);
-  const NAMES = ['fire', 'frost', 'wind', 'growth', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith'];
+  const NAMES = ['fire', 'frost', 'wind', 'growth', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith', 'doom'];
   const st = () => p.evaluate((N) => { const L = window.lab, S = (i) => (i >= 0 ? N[i] : null); return { shown: L.book.shown, at: S(L.book.at), keying: L.book.keying, slot: L.book.slot, hand: L.spells.cast.key, bar: L.spells.bar.map(S).join(' '), note: document.querySelector('#book .keynote')?.textContent ?? '', tip: document.querySelector('#book .tip')?.textContent ?? '', feetY: +L.walker.feet.y.toFixed(2) }; }, NAMES);
   await p.goto(`http://127.0.0.1:${port}/?sandbox&nomusic&q=high`);
   await p.waitForFunction(() => window.lab?.ready, null, { timeout: 240000 });
   await press('south'); await p.waitForTimeout(2500);
   let s = await st();
   check(!s.shown && s.hand === 'fire', 'begun with the pad: fire in hand, no book', JSON.stringify({ hand: s.hand, bar: s.bar }));
-  await press('r1'); s = await st(); check(s.hand === 'frost', 'the right shoulder struck: the next spell at once', s.hand);
+  await press('r1'); s = await st(); check(s.hand === 'doom', 'the right shoulder struck: the next spell at once', s.hand);
   await hold('r1'); await p.waitForTimeout(700); s = await st(); await hold('r1', false); await p.waitForTimeout(120);
   check(!s.shown && s.hand === 'explosion', 'a shoulder held on is one step and nothing more: no book', JSON.stringify({ shown: s.shown, hand: s.hand }));
   await press('l1'); await press('l1'); s = await st(); check(s.hand === 'fire', 'the left shoulder twice: back', s.hand);

@@ -146,3 +146,54 @@ export function createAnthem({ base = 'music/', file = 'fate-and-fortune.ogg', f
     get state() { return { file: a.src.split('/').pop(), at: a.currentTime, volume: gain ? gain.gain.value : a.volume, wired: Boolean(gain), paused: a.paused }; },
   };
 }
+
+/**
+ * Doom's music (doom.js): a cue of its own. It is begun with the word, at such a place in it that its blow falls as
+ * the hole opens (`hit`: where in the piece that blow is, s; `opens`: how long after the word the hole opens, s): low
+ * under what is said, full while it pulls, and cut dead as they go into it.
+ */
+export function createDirge({ base = 'music/', file = 'doom.ogg', hit = 5, opens = 5, boost = 1.2, ctx = null } = {}) {
+  const a = new Audio();
+  a.preload = 'none'; a.src = base + file; a.volume = 0;
+  let off = false, was = 'idle', v = 0, got = false, gain = null, tried = false, master = 1, wait = -1;
+  const wire = () => {
+    if (tried) return;
+    tried = true;
+    try {
+      const c = ctx?.();
+      if (!c || !c.createMediaElementSource) return;
+      const src = c.createMediaElementSource(a), g = c.createGain(), lid = c.createDynamicsCompressor();
+      g.gain.value = 0;
+      Object.assign(lid.threshold, { value: -4 }); Object.assign(lid.knee, { value: 4 }); Object.assign(lid.ratio, { value: 12 }); Object.assign(lid.attack, { value: 0.004 }); Object.assign(lid.release, { value: 0.25 });
+      src.connect(g); g.connect(lid); lid.connect(c.destination);
+      gain = g; a.volume = 1;
+    } catch { gain = null; }
+  };
+  return {
+    set off(x) { off = Boolean(x); },
+    set master(x) { master = Math.min(1, Math.max(0, Number(x) || 0)); },
+    /** The spell has been taken up: the piece is fetched, so that it is there when it is cast. */
+    ready() { if (!got) { got = true; a.preload = 'auto'; a.load(); } },
+    /** Each frame: what Doom is doing, and whether all sound is silenced. */
+    drive(d, quiet, dt) {
+      const ph = d.phase;
+      // (the piece's blow is sooner in it than the hole is after the word: then it is begun that much late)
+      if (ph === 'say' && was !== 'say' && opens > hit) { got = true; wire(); a.pause(); try { a.currentTime = 0; } catch { /* as it is */ } wait = opens - hit; }
+      else if (wait >= 0 && ph !== 'idle') { wait -= dt; if (wait <= 0) { wait = -1; a.play().catch(() => {}); } }
+      if (ph === 'idle' || ph === 'in') wait = -1;
+      if (ph === 'say' && was !== 'say' && opens <= hit) {
+        got = true; wire();
+        // (begun part of the way in; and if the piece is not here yet, it is put where it should by then be as soon as it is)
+        const t0 = performance.now(), seek = () => { try { a.currentTime = Math.max(0, hit - opens) + (performance.now() - t0) / 1000; } catch { /* from its beginning, then */ } };
+        if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true });
+        a.play().catch(() => {});
+      }
+      was = ph;
+      const to = off || quiet ? 0 : ph === 'say' ? 0.7 : ph === 'ask' ? 0.8 : ph === 'pull' ? 1.15 : 0;
+      v += (to - v) * Math.min(1, dt * (to > v ? 6 : ph === 'in' ? 22 : 9));
+      if (gain) gain.gain.value = Math.max(0, v) * boost * master; else a.volume = Math.max(0, Math.min(1, v * master));
+      if (v < 0.004 && to === 0 && !a.paused) a.pause();
+    },
+    get state() { return { file: a.src.split('/').pop(), at: a.currentTime, volume: gain ? gain.gain.value : a.volume, wired: Boolean(gain), paused: a.paused }; },
+  };
+}

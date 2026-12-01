@@ -3,10 +3,10 @@
 Code MIT. The world and everything in it is made in code by Patch.
 
 - The meadow, its buildings and trees, the staff, the spells and their rune circles: made in code by Patch.
-- The spell medallions on screen (`ui/1.webp` to `ui/11.webp`, and the duel's lightning, ward, wall and dash), the
+- The spell medallions on screen (`ui/1.webp` to `ui/12.webp`, and the duel's lightning, ward, wall and dash), the
   frame of a life (`ui/life-bar.webp`, `ui/life-sockets.webp`), the name's lettering (`ui/logo.webp`)
   and the cover: painted with image models
-  (Nano Banana 2.1; the fifth, ninth, tenth and eleventh medallions GPT Image 2.6, from the others) from Patch's direction and the game's own frames.
+  (Nano Banana 2.1; the fifth, ninth, tenth, eleventh and twelfth medallions GPT Image 2.6, from the others) from Patch's direction and the game's own frames.
 - The book of spells (`book/`): the book, the wizard's drawing of each spell and his doodles are drawn with an image
   model (Nano Banana 2.1) from Patch's direction; what he wrote in it is by Patch. His hand is "Dr Sugiyama" by
   Alejandro Paul (Sudtipos), SIL Open Font License 1.1: licence text in `book/DrSugiyama-OFL.txt`.
@@ -20,6 +20,10 @@ Code MIT. The world and everything in it is made in code by Patch.
   - "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com, https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100236), licensed Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Changed by Patch: converted from MP3 to Ogg Vorbis, credit added to the Ogg comments.
   - "Agnus Dei X" by Kevin MacLeod (incompetech.com, https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100679), licensed Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Changed by Patch: converted from MP3 to Ogg Vorbis, credit added to the Ogg comments. (Gather's music.)
   - 'Fate and Fortune' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (https://www.scottbuckley.com.au/library/fate-and-fortune/), licensed Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Changed by Patch: cut to its closing passage, levelled, converted from MP3 to Ogg Vorbis, credit added to the Ogg comments. (Zenith's music.)
+- Doom's music (`music/doom.ogg`): made for this game with a music model (ElevenLabs Music) from Patch's direction.
+- What the two wizards say in Doom (`voice/`): made for this game with a voice model (ElevenLabs v3, voices from its
+  library, none copied from anyone) from Patch's direction. The other wizard's screams are such takes laid over
+  Sonniss recordings (see Sound, below), and are not in this game's repo.
 - The wizard and his recorded moves: Mixamo (Adobe), under its terms: free to use in a game, not to pass on as
   files. They are not part of this game's open licence, and are not in its repo. His staff is made in code by Patch.
 

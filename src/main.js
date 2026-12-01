@@ -29,6 +29,7 @@ import { createBlast } from './blast.js';
 import { createHole } from './hole.js';
 import { createGather } from './gather.js';
 import { createZenith } from './zenith.js';
+import { createDoom } from './doom.js';
 import { createTwister } from './twister.js';
 import { createSpells, SPELLS, COLOSSUS, KEYS, CODES } from './spells.js';
 import { createSound } from './sound.js';
@@ -39,7 +40,7 @@ import { loadWizard, rehearse } from './wizard.js';
 import { createDuel, RULES } from './duel.js';
 import { createNet } from './net.js';
 import { createMenu } from './menu.js';
-import { createMusic, createHymn, createAnthem } from './music.js';
+import { createMusic, createHymn, createAnthem, createDirge } from './music.js';
 import { glyph, kindOf, padNow, KINDS } from './pads.js';
 import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
@@ -258,8 +259,17 @@ const twister = createTwister({ air, world, fx, fire, ruin, scene });
 const gather = !duelling ? createGather({ air, world, fx, ruin, scene, fire, quality: q.has('gq') ? Number(q.get('gq')) : null, heard: (what, o) => sound?.cue(what, o) }) : null;
 // (and its music: fetched when the spell is first taken up, not before)
 const zenith = !duelling ? createZenith({ air, world, fx, ruin, scene, fire, heard: (what, o) => sound?.cue(what, o) }) : null;
+// (Doom: said once, and the meadow, the other wizard and whoever said it go up into a hole in the sky)
+const doom = !duelling ? createDoom({ air, world, fx, ruin, rival: other, own: me, quality: () => (grade.name === 'low' ? 0.45 : grade.name === 'medium' ? 0.7 : 1), heard: (what, o) => sound?.cue(what, o) }) : null;
+// (what is said in it, over whoever says it; and the dark at the end of it, over everything)
+const doomSaid = doom ? ['me', 'rival'].map((w) => { const e = document.createElement('div'); e.className = `said ${w}`; e.hidden = true; document.body.appendChild(e); return { w, e, text: '' }; }) : [];
+const doomDark = doom ? (() => { const e = document.createElement('div'); e.id = 'doom-dark'; e.hidden = true; renderer.domElement.after(e); return e; })() : null;
+const saidAt = new THREE.Vector3();
+let doomHoled = false;
 // (Zenith's music)
 const anthem = zenith && !testing && !q.has('nosound') && !q.has('nomusic') ? createAnthem({ ctx: () => sound?.ctx }) : null;
+// (Doom's music: the piece is cut so that its blow, 5 s into it, falls as the hole opens, 5 s after the word)
+const dirge = doom && !testing && !q.has('nosound') && !q.has('nomusic') ? createDirge({ hit: 0, opens: 2.2, boost: 1.35, ctx: () => sound?.ctx }) : null;
 const hymn = gather && !testing && !q.has('nosound') && !q.has('nomusic') ? createHymn({ ctx: () => sound?.ctx }) : null;
 const time = createTime({ air, world, fx, fire, ruin, blast, hole, twister, scene });
 fitting.push(() => time.resize(innerHeight * renderer.getPixelRatio()));
@@ -281,7 +291,7 @@ let bookSounds = 'paper', book = null, wheelHeld = false;
 // (the keys spells are on, as they are said in a line; and the key one spell is on now, or its name if it is on none)
 const keysSaid = () => { const n = spells?.bar.length ?? 0; return n > 11 ? '1 to 0, - and =' : n > 10 ? '1 to 0 and -' : n > 9 ? '1 to 0' : `1 to ${n}`; };
 const keyOf = (key) => { const i = SPELLS.findIndex((s) => s.key === key), slot = spells?.bar.indexOf(i) ?? -1; return slot >= 0 ? KEYS[slot] : SPELLS[i]?.name ?? ''; };
-const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom: renderer.domElement, carried, onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); } }) : null;
+const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, doom, camera, walker, dom: renderer.domElement, carried, onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); if (SPELLS[i]?.key === 'doom') dirge?.ready(); } }) : null;
 if (spells) { spellsBar.set(spells.bar); book = createBook({ box: document.getElementById('book'), spells: SPELLS, bar: spells.bar, keys: KEYS, per: Number(q.get('leaf')) || undefined, runes: world.atlas?.image, tie: (slot, i) => spells.carry(slot, i), heard: (what) => sound?.cue('menu', { what: what === 'open' ? 'move' : what, set: bookSounds }) }); }
 spellsBar.select(spells?.selected ?? 0);
 // (what the book gives back is taken up, if it is not in hand already: -1 is nothing chosen)
@@ -380,9 +390,9 @@ function tick(dt) {
   // (and the spell of time stops it, and winds it back)
   // (and the Cleave stops it for its instant)
   // (and the book of spells all but stops it for as long as it is up)
-  const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1) * (gather?.pace ?? 1) * (zenith?.pace ?? 1) * (book?.pace ?? 1), back = time.back;
+  const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1) * (gather?.pace ?? 1) * (zenith?.pace ?? 1) * (doom?.pace ?? 1) * (book?.pace ?? 1), back = time.back;
   // (a singularity opens the eye wider)
-  const fovNow = world.fov + hole.fov + (gather?.fov ?? 0) + (zenith?.fov ?? 0) + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
+  const fovNow = world.fov + hole.fov + (gather?.fov ?? 0) + (zenith?.fov ?? 0) + (doom?.fov ?? 0) + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
   if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
@@ -392,7 +402,7 @@ function tick(dt) {
   // (the book of spells: while it is up the mouse moves its point of light and the view holds still, and nothing is
   // cast under it. It does not break in on a spell that has the look to itself. What it gives back is in hand.)
   if (book && spells) {
-    const kept = Boolean(cleave?.locked || giant?.locked || zenith?.locked), up = book.shown;
+    const kept = Boolean(cleave?.locked || giant?.locked || zenith?.locked || doom?.locked), up = book.shown;
     takeUp(book.hold(false, Boolean(inp.bookHit) && !kept, spells.selected, dt));
     // (its wheel of keys: held up by the right button of the mouse)
     if (!book.shown) wheelHeld = false;
@@ -419,6 +429,8 @@ function tick(dt) {
   if (giant?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
   // (and while Zenith holds them in the sky they hang where they are, and look about)
   if (zenith?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
+  // (and from the word Doom until the meadow is back they do nothing at all: it is out of their hands)
+  if (doom?.locked) { inp.move.x = 0; inp.move.y = 0; inp.look.x = 0; inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; inp.zoom = 0; if (inp.view) inp.view = false; }
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
   // (and so is the book's)
@@ -447,31 +459,35 @@ function tick(dt) {
   }
   // (the giant: the eye is taken back and up behind him, so that he, they and what he strikes are all in it)
   // (and Zenith: back behind whoever hangs in the sky under their sun)
-  const farView = giant && giant.view.k > 0 ? giant.view : zenith && zenith.view.k > 0 ? zenith.view : null, wide = !free && farView ? farView.k : 0;
+  const farView = giant && giant.view.k > 0 ? giant.view : zenith && zenith.view.k > 0 ? zenith.view : doom && doom.view.k > 0 ? doom.view : null, wide = !free && farView ? farView.k : 0;
   if (wide > 0) { camera.updateMatrixWorld(true); wideQ.setFromRotationMatrix(wideM.lookAt(farView.eye, farView.target, camera.up)); camera.position.lerp(farView.eye, wide); camera.quaternion.slerp(wideQ, wide); }
   // (and shakes the eye)
-  if (blast.shake + hole.shake + twister.shake + (gather?.shake ?? 0) + (zenith?.shake ?? 0) + (duel?.shake ?? 0) + (cleave?.shake ?? 0) + (giant?.shake ?? 0) > 0.002) { const s = blast.shake + hole.shake + (gather?.shake ?? 0) + (zenith?.shake ?? 0) + twister.shake * 0.5 + (duel?.shake ?? 0) + (cleave?.shake ?? 0) * 0.8 + (giant?.shake ?? 0) * 0.6; shaking += dt; camera.rotateX(Math.sin(shaking * 61) * Math.sin(shaking * 37 + 1) * 0.03 * s); camera.rotateY(Math.sin(shaking * 53 + 2) * Math.sin(shaking * 29) * 0.03 * s); camera.rotateZ(Math.sin(shaking * 47 + 4) * 0.018 * s); }
+  if (blast.shake + hole.shake + twister.shake + (gather?.shake ?? 0) + (zenith?.shake ?? 0) + (doom?.shake ?? 0) + (duel?.shake ?? 0) + (cleave?.shake ?? 0) + (giant?.shake ?? 0) > 0.002) { const s = blast.shake + hole.shake + (gather?.shake ?? 0) + (zenith?.shake ?? 0) + (doom?.shake ?? 0) + twister.shake * 0.5 + (duel?.shake ?? 0) + (cleave?.shake ?? 0) * 0.8 + (giant?.shake ?? 0) * 0.6; shaking += dt; camera.rotateX(Math.sin(shaking * 61) * Math.sin(shaking * 37 + 1) * 0.03 * s); camera.rotateY(Math.sin(shaking * 53 + 2) * Math.sin(shaking * 29) * 0.03 * s); camera.rotateZ(Math.sin(shaking * 47 + 4) * 0.018 * s); }
   // (and the Cleave's blows)
   if (cleave && (cleave.jolt.x || cleave.jolt.y || cleave.jolt.z)) { camera.rotateX(cleave.jolt.x); camera.rotateY(cleave.jolt.y); camera.rotateZ(cleave.jolt.z); }
   camera.updateMatrixWorld(true);
   world.update(dt, walker.feet, camera, walker.speed);
   staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
   if (me && !duel) {
-    me.body.visible = third || wide > 0.03;
+    me.body.visible = (third || wide > 0.03) && !doom?.bodyGone;
     if (me.body.visible) {
       // (a spell that is poured is neither gathered nor thrown: his arms are not raised for it)
       const pours = Boolean(SPELLS[spells?.selected ?? 0]?.pour);
-      me.drive({ x: walker.feet.x, y: walker.feet.y, z: walker.feet.z, yaw: walker.yaw, vx: walker.vel.x, vz: walker.vel.z, grounded: walker.grounded, circle: pours ? 0 : spellNow.circle, kick: pours ? 0 : spellNow.kick, pour: Boolean(spells?.cast.pour), colour: spellNow.colour, power: spellNow.power });
+      // (Doom carries their figure off, and tips it as it goes)
+      const at = doom?.body ?? walker.feet;
+      me.drive({ x: at.x, y: at.y, z: at.z, yaw: walker.yaw, vx: walker.vel.x, vz: walker.vel.z, grounded: doom?.body ? false : walker.grounded, lean: doom ? doom.lean : undefined, circle: pours ? 0 : spellNow.circle, kick: pours ? 0 : spellNow.kick, pour: Boolean(spells?.cast.pour) || Boolean(doom?.holds), colour: spellNow.colour, power: spellNow.power });
       me.update(dt * pace, camera);
     }
   }
-  drill?.update(dt * pace, eyeAt);
+  if (!doom?.takes) drill?.update(dt * pace, eyeAt);
   if (!duel) other?.update(dt * pace, camera);
   time.before(dt);
   ruin?.update(dt * pace);
   // (what the Cleave cut off the land: hung by the clock on the wall, slid by the world's)
   world.slide?.(dt * pace, dt, fx, ruin?.heave);
   if (spells) spells.update(dt * pace, dt); else { blast.update(dt * pace, dt, camera.position); hole.update(dt * pace, dt, camera.position); twister.update(dt * pace, dt, camera.position); }
+  // (Doom's end: the meadow is put back in the dark)
+  if (doom?.wants) { doom.took(); resetMeadow(); }
   fire.step(dt * pace, camera.position);
   // (what the Cleave's blast throws is not slowed by the Cleave's own slowing of the world: by everything else, it is)
   { const cp = cleave?.pace ?? 1; fx.update(dt * pace - time.went, cp > 0.02 ? (dt * pace) / cp - time.went : dt * pace - time.went); }
@@ -480,8 +496,9 @@ function tick(dt) {
   sound?.update(dt, { blast, hole, twister, time, ruin, camera, fire, cast: duel ? duel.cast : spells?.cast, theirs: duel?.theirs, world, walker, gather, zenith });
   hymn?.drive(gather, sound ? sound.quiet : true, dt);
   anthem?.drive(zenith, sound ? sound.quiet : true, dt);
+  if (doom) dirge?.drive(doom, sound ? sound.quiet : true, dt);
   // (the rim of the spell in hand fills as it is gathered, and stands full while it is poured or held open)
-  if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : zenith?.heat > 0 ? zenith.heat : gather?.heat > 0 ? gather.heat : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
+  if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : doom?.heat > 0 ? doom.heat : zenith?.heat > 0 ? zenith.heat : gather?.heat > 0 ? gather.heat : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
   // (the day goes dark red for a blast being gathered, and violet for a singularity)
   // (and the grey of a storm for a whirlwind)
   // (and the cold silver of stopped time, gold while it is wound back)
@@ -491,13 +508,19 @@ function tick(dt) {
   else if (hole.dark > blast.dark) { post.doom = hole.dark; const g = hole.gone; post.doomTint(0.07 * (1 - g), 0.035 * (1 - g), 0.3 * (1 - 0.9 * g), 0.22 * (1 - g)); } else { post.doom = blast.dark; post.doomTint(0.5, 0.06, 0.05); }
   // (and a deep gold for Gather, while something stands before the sun)
   if (gather && gather.dark > Math.max(time.dark, twister.dark, hole.dark, blast.dark)) { post.doomWarm = 1; post.doom = gather.dark; post.doomTint(0.3, 0.23, 0.13, 0.55); }
-  post.sunDim = 1 - 0.8 * (gather?.cover ?? 0);
-  post.ink = blast.ink !== 0 ? blast.ink : gather && gather.ink !== 0 ? gather.ink : time.ink; post.wave = time.wave; post.rewind = time.streak; post.white = Math.max(blast.white, hole.white, twister.white, time.white, gather?.white ?? 0, zenith?.white ?? 0, duel?.white ?? 0); post.blaze = Math.max(blast.blaze * (1 - 0.88 * time.on), gather?.blaze ?? 0, zenith?.blaze ?? 0);
-  if (zenith?.shockP > 0) post.shock(camera, zenith.shockAt, zenith.shockR, zenith.shockP);
+  // (and to blood for Doom, all of it)
+  if (doom && doom.dark > 0) { post.doomWarm = 0; post.doom = 0.62 * doom.dark; post.doomTint(1.0, 0.07, 0.19, 0.45); }
+  post.sunDim = (1 - 0.8 * (gather?.cover ?? 0)) * (1 - 0.85 * (doom?.dark ?? 0));
+  if (doom?.ink) post.inkTint(1, 0.05, 0.14); else post.inkTint();
+  post.ink = doom?.ink ? doom.ink : blast.ink !== 0 ? blast.ink : gather && gather.ink !== 0 ? gather.ink : time.ink; post.wave = time.wave; post.rewind = time.streak; post.white = Math.max(blast.white, hole.white, twister.white, time.white, gather?.white ?? 0, zenith?.white ?? 0, duel?.white ?? 0); post.blaze = Math.max(blast.blaze * (1 - 0.88 * time.on), gather?.blaze ?? 0, zenith?.blaze ?? 0);
+  if (doom?.shockP > 0) post.shock(camera, doom.shockAt, doom.shockR, doom.shockP);
+  else if (zenith?.shockP > 0) post.shock(camera, zenith.shockAt, zenith.shockR, zenith.shockP);
   else if (gather?.shockP > 0) post.shock(camera, gather.shockAt, gather.shockR, gather.shockP);
   else if (time.shockP > 0) post.shock(camera, time.centre, time.shockR, time.shockP);
   else if (hole.shockP > 0) post.shock(camera, hole.centre, hole.shockR, hole.shockP); else post.shock(camera, blastAt.copy(blast.centre).setY(blast.centre.y + 3), blast.shockR, blast.shockP);
-  if (gather && gather.lens > 0 && hole.phase === 'idle') post.hole(camera, gather.centre, gather.radius * 0.75, gather.lens, gather.lensPull, 0, gather.radius * 3); else post.hole(camera, hole.centre, hole.radius, hole.power, hole.blur, hole.reach * 1.05);
+  post.holeLook(doom?.look ?? null);
+  if (doom && doom.power > 0) post.hole(camera, doom.centre, doom.radius, doom.power, doom.blur, 0, 0, doom.deep, [0, 0, 0], [0, 0, 0]);
+  else if (gather && gather.lens > 0 && hole.phase === 'idle') post.hole(camera, gather.centre, gather.radius * 0.75, gather.lens, gather.lensPull, 0, gather.radius * 3); else post.hole(camera, hole.centre, hole.radius, hole.power, hole.blur, hole.reach * 1.05);
   { const cp = gather?.post.on ? gather.post : cleave?.post; if (cp) post.cleave(cp); }
   post.dust(camera, zenith?.dust.on ? zenith.dust : gather?.dust);
   post.nova(zenith?.nova);
@@ -505,13 +528,31 @@ function tick(dt) {
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
   if (grade.shadowEvery > 1 && --shadowIn <= 0) { shadowIn = grade.shadowEvery; renderer.shadowMap.needsUpdate = true; }
-  post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 || (zenith?.view.k ?? 0) > 0.03 ? null : staff, SUN);
+  post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 || (zenith?.view.k ?? 0) > 0.03 || (doom?.view.k ?? 0) > 0.03 ? null : staff, SUN);
+  // (Doom: what is said stands over whoever says it, kept inside the view; and its dark)
+  if (doom) {
+    const b = doom.black, ir = doom.iris;
+    if (doomDark.hidden !== !(b > 0)) doomDark.hidden = !(b > 0);
+    if (b > 0) doomDark.style.opacity = b.toFixed(3);
+    // (the hole in its dark, below them: painted as the one in the sky was, a band of cream and a band of red at its edge)
+    if (ir > 0) { const r = ir.toFixed(2), r1 = (ir * 1.07 + 0.3).toFixed(2), r2 = (ir * 1.2 + 0.9).toFixed(2); doomDark.style.background = `radial-gradient(circle at 50% 50%, transparent ${r}vh, #fff1d6 ${r}vh, #fff1d6 ${r1}vh, #ff1838 ${r1}vh, #ff1838 ${r2}vh, #000 ${r2}vh)`; doomHoled = true; }
+    else if (doomHoled) { doomDark.style.background = ''; doomHoled = false; }
+    for (const s of doomSaid) {
+      const l = doom.lines[s.w];
+      if (l.k <= 0.004) { if (!s.e.hidden) s.e.hidden = true; continue; }
+      if (s.text !== l.text) { s.text = l.text; s.e.textContent = l.text; s.e.dataset.loud = l.loud; }
+      let x = 0.5, y = 0.5;
+      if (!l.mid) { saidAt.copy(l.at).project(camera); const off = saidAt.z > 1 || saidAt.z < -1; x = off ? 0.5 : saidAt.x * 0.5 + 0.5; y = off ? 0.84 : 0.5 - saidAt.y * 0.5; x = Math.min(0.86, Math.max(0.14, x)); y = Math.min(0.86, Math.max(0.12, y)); }
+      s.e.style.transform = l.punch > 0.01 ? `translate(-50%, -100%) scale(${(1 + 0.4 * l.punch).toFixed(3)})` : '';
+      s.e.hidden = false; s.e.style.opacity = l.k.toFixed(3); s.e.style.left = `${(x * 100).toFixed(2)}%`; s.e.style.top = `${(y * 100).toFixed(2)}%`;
+    }
+  }
 }
 
 // (the measuring tools were written for a figure seen from behind: these are the same handles on one seen from within)
 const head = new THREE.Vector3();
 const lab = window.lab = {
-  grade, regrade, giant, gather, zenith, hymn, anthem, book, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
+  grade, regrade, giant, gather, zenith, doom, dirge, hymn, anthem, book, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },
   doll: { man: { bones: { Head: { getWorldPosition: (v) => v.copy(walker.feet).setY(walker.feet.y + 1.66) } } } },
@@ -703,6 +744,7 @@ if (!capture) {
     if (music) { music.quiet = !SET.sound; music.off = !SET.music; music.piece = SET.piece; music.master = loud; }
     if (hymn) { hymn.off = !SET.music; hymn.master = loud; }
     if (anthem) { anthem.off = !SET.music; anthem.master = loud; }
+    if (dirge) { dirge.off = !SET.music; dirge.master = loud; }
     bookSounds = SET.menu;
     third = Boolean(SET.behind) && Boolean(me) && !q.has('first');
     input.sensitivity = look0 * (LOOK[SET.look] ?? 1) * SET.mouse; input.padLook = LOOK[SET.look] ?? 1;

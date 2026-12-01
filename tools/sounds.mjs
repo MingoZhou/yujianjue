@@ -3,7 +3,7 @@
 // them the game still sounds, in part: the first spells, footsteps and the place have a part made in code
 // (src/sound.js), and what came later (the Cleave, Gather, a duel's sounds, the menus') is silent.
 //
-//   node tools/sounds.mjs fetch   downloads the 68 recordings, about 900 MB, one by one from Sonniss's official mirror
+//   node tools/sounds.mjs fetch   downloads the 73 recordings, about 960 MB, one by one from Sonniss's official mirror
 //                                 into ./sonniss (skipping any already there), then cuts them
 //   node tools/sounds.mjs check   says which of the game's sound files are in public/audio and which are missing
 //   node tools/sounds.mjs         cuts them from recordings already on disk (also: `cut`)
@@ -28,6 +28,12 @@ import { fileURLToPath } from 'node:url';
 export const SOUNDS = [
   { id: 'boom', what: 'A large explosion, close: the body of the blast', year: 2017, library: 'Gamemaster Audio -  Explosion Sound Pack', file: 'explosion_large_08.wav' },
   { id: 'deep', what: 'A deep explosion: the weight under the blast', year: 2020, library: 'Stefano Cremona - Explosions', file: 'DeepExplosion02.wav' },
+  // Doom (doom.js): a storm's wind for its pull, and the drawn-out sounds of a film's trailer for its dread and its blow
+  { id: 'gale', what: 'A hurricane wind over open grass, blasting: the pull of Doom', loop: true, year: 2018, library: 'Ivo Vicic - Bora wind - European local wind', file: '03 Wind_grass_ strong_hurricane blast 3.wav', from: 10, loudness: -18 },
+  { id: 'riser', what: 'A designed riser, climbing to a peak: the dread before Doom opens', year: 2020, library: 'Federico Soler Fernandez - Effective Trailer Risers', file: 'Riser 078.wav' },
+  { id: 'braam', what: 'A low brass blast, as in a trailer: the weight of Doom opening', year: 2020, library: 'Federico Soler Fernandez - Effective Trailer Braams', file: 'Braam 004 (D).wav' },
+  { id: 'downer', what: 'A designed fall in pitch, long and low: the day going out as Doom opens', year: 2020, library: 'Federico Soler Fernandez - Effective Trailer Downers', file: 'Downer 013.wav' },
+  { id: 'impact', what: 'A big designed impact: the blow of Doom opening', year: 2019, library: '3maze - IMPACTUS', file: 'mixed_impact_013.wav' },
   { id: 'tail', what: 'A big explosion with a long tail: what rolls on after the blast', year: 2020, library: 'Stefano Cremona - Explosions', file: 'BigExplosion02.wav', length: 13 },
   { id: 'far', what: 'A distant blast: the blast come back from the hills', year: 2018, library: 'Lukas Tvrdon - Distant Blast', file: 'Distant Blast 38.wav' },
   { id: 'fireball', what: 'A large fire taking: the ball of fire', year: 2018, library: 'Gregor Quendel - Designed Fire', file: 'Designed Fire - Impacts - Large, ignition 03.wav', length: 10 },

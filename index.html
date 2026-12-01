@@ -120,6 +120,15 @@
          while a pad's button is held toward it. */
       #reset-tip { position: fixed; right: 3.4vh; top: 3.6vh; display: flex; align-items: center; gap: 0.7em; pointer-events: none; color: #f6ead0; font: 1.75vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; transition: opacity 0.5s; }
       #reset-tip[hidden] { display: none; }
+      /* Doom: what is said, over whoever says it; and the dark it ends in */
+      .said { position: fixed; z-index: 4; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; color: #fff6ea; font: 2.9vh/1.1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.02em; text-shadow: 0 0.15vh 0 rgba(8, 2, 4, 0.95), 0 0 1.2vh rgba(8, 2, 4, 0.9), 0 0 0.4vh rgba(8, 2, 4, 0.9); }
+      .said.me { font-style: italic; font-size: 3.3vh; color: #ffe1d6; }
+      .said[data-loud="1"] { font-size: 3.7vh; font-weight: 700; }
+      .said[data-loud="2"] { font-size: 4.8vh; font-weight: 700; letter-spacing: 0.03em; animation: said-shout 0.09s steps(2) infinite; }
+      @keyframes said-shout { 0% { margin: 0 0 0 -0.25vh; } 50% { margin: -0.3vh 0 0 0.3vh; } 100% { margin: 0.2vh 0 0 0; } }
+      .said[hidden] { display: none; }
+      #doom-dark { position: fixed; inset: 0; z-index: 3; background: #000; pointer-events: none; }
+      #doom-dark[hidden] { display: none; }
       #book-tip { position: fixed; right: 3.4vh; top: 8.1vh; display: flex; align-items: center; gap: 0.7em; pointer-events: none; color: #f6ead0; font: 1.75vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; }
       #book-tip .pb { font-size: 1.05em; }
       #book-tip[hidden], body.titled #book-tip, body.menued #book-tip, body.shot #book-tip { display: none; }

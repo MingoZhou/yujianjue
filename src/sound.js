@@ -121,6 +121,8 @@ export function createSound({ offline = 0 } = {}) {
     await Promise.all(names.map(async (name) => {
       try { const r = await fetch(`${RECORDINGS}${name}.ogg`); if (r.ok) buffers[name] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* that one is done without */ }
     }));
+    // (Doom's spoken lines, public/voice: made for this game with a voice model, so they are its own and in its repo)
+    await Promise.all(['doomword', 'doomsay-1', 'doomsay-2', 'doomsay-3', 'doomsay-5', 'doomsay-7', 'doomsay-8', ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `doomyell-${k}`)].map(async (name) => { try { const r = await fetch(`voice/${name}.ogg`); if (r.ok) buffers[name] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* that line is not heard */ } }));
     await Promise.all([1, 2, 3, 4, 5].map(async (i) => { try { const r = await fetch(`sfx/step${i}.ogg`); if (r.ok) buffers[`free${i}`] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* none */ } }));
     // (turned round now, not in the middle of a spell)
     // (said once, where an agent or a person looking will see it; not an error)
@@ -1089,7 +1091,86 @@ export function createSound({ offline = 0 } = {}) {
       sp('leaves', { at: at + 0.15, gain: 0.5 * v, rate: 0.9, shape: [[0, 1], [1.5, 0.5], [3, 0.001]] })?.stop(at + 3.2);
     }
   }
+  // Doom (doom.js). A first pass, all of it the game's own recordings put together anew: everything hushed as it is
+  // said; a crack and a long fall of thunder as it opens; wind that rises for as long as it pulls; the ground heard
+  // tearing; and nothing at all once they are in it.
+  const doomVoices = [];
+  let doomSpoken = null, doomYelled = null, doomYellWas = -1, doomFalling = null, doomDragging = null;
+  const doomCut = (v, at, fade = 0.03) => { if (!v) return; try { v.level.gain.cancelScheduledValues(at); v.level.gain.setTargetAtTime(0, at, fade / 3); v.stop(at + fade + 0.05); } catch { /* it had ended */ } };
+  const dp = (name, o) => { const v = play(name, o); if (v) { if (doomVoices.length > 160) doomVoices.splice(0, 80); doomVoices.push(v); } return v; };
+  function doomHush(fade) {
+    const at = t();
+    for (const v of doomVoices) { try { v.level.gain.cancelScheduledValues(at); v.level.gain.setTargetAtTime(0, at, fade / 3); v.stop(at + fade + 0.05); } catch { /* it had ended */ } }
+    doomVoices.length = 0;
+  }
+  function doomCue(what, o) {
+    const at = t();
+    if (what === 'doomClear') { doomHush(0.18); return; }
+    // what is said is heard plainly, whatever else there is: it is not stepped back with the world
+    // (one shout of the word, of several: never the same twice running; each cuts the last one off, and they come quicker and higher)
+    if (what === 'doomYell') {
+      const have = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => buffers[`doomyell-${k}`]); if (!have.length) return;
+      let k = have[Math.floor(Math.random() * have.length)]; if (k === doomYellWas && have.length > 1) k = have[(have.indexOf(k) + 1) % have.length]; doomYellWas = k;
+      doomCut(doomYelled, at); doomYelled = dp(`doomyell-${k}`, { at, gain: 1.3 + 0.35 * (o?.m ?? 0), rate: o?.rate ?? 1, to: head });
+      return;
+    }
+    // (he screams, and they are no small screams: once at the blow; without stopping while he is dragged; a shriek that
+    // only climbs as he is carried up, cut off as he goes in; and all the way down, climbing too, cut off as he lands.
+    // Each is several takes and recordings of real screams laid over one another and driven hard.)
+    if (what === 'doomCry') { dp('doomscream-cry', { at, gain: 1.3, to: head }); return; }
+    if (what === 'doomSoar') { doomCut(doomYelled, at, 0.05); doomCut(doomDragging, at, 0.25); doomDragging = null; doomYelled = dp('doomscream-soar', { at, gain: 1.4, bend: [0.74, 2.0], to: head }); return; }
+    if (what === 'doomFallCry') { doomFalling = dp('doomscream-fall', { at, gain: 1.4, bend: [0.8, 3.4], to: head }); return; }
+    // (the fall back: the air going by, faster; and each of them landing, hard)
+    if (what === 'doomFall') { dp('gale', { at, gain: 1.3, rate: 1.2, loop: true, to: head, shape: [[0, 0.02], [1.2, 0.5], [3.2, 1], [3.45, 0.001]] })?.stop(at + 3.6); dp('swoosh', { at: at + 0.9, gain: 0.5, rate: 0.6, to: head }); return; }
+    if (what === 'doomLand') { if (o?.his) { doomCut(doomFalling, at, 0.05); doomFalling = null; } play('thump', { at, gain: 1.1, rate: 0.7, to: head }); play('hit', { at, gain: 0.8, rate: 0.6, to: head }); play('dust', { at: at + 0.03, gain: 0.7, to: head }); play('rockhit', { at, gain: 0.5, rate: 0.6, to: head }); return; }
+    // (the other wizard's two spells, before the word: each said, and heard: a small fire thrown and gone out, a breath of frost)
+    if (what === 'doomFireball') { dp('doomsay-7', { at, gain: 1.1, to: head }); dp('fireball', { at: at + 0.05, gain: 0.4, rate: 1.9, shape: [[0, 1], [0.35, 0.3], [0.6, 0.001]] })?.stop(at + 0.7); dp('dust', { at: at + 0.6, gain: 0.3, rate: 1.7 }); return; }
+    if (what === 'doomFreeze') { dp('doomsay-8', { at, gain: 1.1, to: head }); dp('frostbite', { at: at + 0.05, gain: 0.5, rate: 1.3, shape: [[0, 1], [0.5, 0.4], [0.9, 0.001]] })?.stop(at + 1.0); dp('ice', { at: at + 0.1, gain: 0.3, rate: 1.4 }); return; }
+    if (what === 'doomLine') { const n = o?.n ?? 0; if (n === 5) doomCut(doomYelled, at, 0.05); doomSpoken = dp(n === 0 ? 'doomword' : `doomsay-${n}`, { at, gain: [1.0, 0.95, 1.2, 0.95, 1.5, 1.6, 0.9][n] ?? 1, to: head }); return; }
+    const keep = (v) => { if (v) doomVoices.push(v); return v; };
+    // (the word: everything hushed, and the staff's head crackling)
+    if (what === 'doomSay') { duck(at, 0.25, 1.5); dp('zap', { at: at + 0.35, gain: 0.22, rate: 1.7 }); dp('zap', { at: at + 0.75, gain: 0.28, rate: 1.4 }); dp('zap', { at: at + 1.1, gain: 0.32, rate: 1.9 }); }
+    // (it draws in to a tiny hole: a snap, and a low ring; let go, it goes up with a rush)
+    else if (what === 'doomForm') { dp('snap', { at: at + 0.12, gain: 0.6, rate: 0.8 }); dp('glint', { at: at + 0.14, gain: 0.45, rate: 0.5, air: 0.35 }); dp('wardhum', { at: at + 0.15, gain: 0.4, rate: 0.6, shape: [[0, 0.2], [0.5, 1], [2.6, 0.5], [3.2, 0.001]] })?.stop(at + 3.3); }
+    else if (what === 'doomRise') { dp('swoosh', { at, gain: 0.7, rate: 1.2 }); dp('whistle', { at: at + 0.2, gain: 0.35, rate: 1.6, shape: [[0, 0.1], [1.4, 1], [2.3, 0.001]] })?.stop(at + 2.4); }
+    else if (what === 'doomAsk') {
+      // (dread, coming up from under them: the ground's roll, a wind getting up, and at the last a riser and a swell
+      // drawn backward, that end as the instant begins)
+      const L = o?.lasts ?? 3.3;
+      dp('quake', { at, gain: 0.85, rate: 0.6, low: 400, loop: true, shape: [[0, 0.04], [L * 0.6, 0.55], [L, 1], [L + 0.12, 0.001]] })?.stop(at + L + 0.2);
+      dp('gale', { at: at + L * 0.45, gain: 0.9, rate: 0.85, loop: true, shape: [[0, 0.02], [L * 0.35, 0.3], [L * 0.55, 1], [L * 0.55 + 0.1, 0.001]] })?.stop(at + L + 0.2);
+      dp('riser', { at: Math.max(at, at + L - 5.45), gain: 1.0, shape: [[0, 0.5], [4.6, 1], [5.4, 1], [5.5, 0.001]] })?.stop(at + L + 0.12);
+      keep(intake('deep', at + L - 2.4, 2.4, { rate: 0.7, gain: 1.2 })); keep(intake('tail', at + L - 1.5, 1.5, { rate: 0.9, gain: 0.8 }));
+    } else if (what === 'doomOpen') {
+      // (nothing at all for the frames of ink. Then the blow: a designed impact, a blast of low brass and a long fall in
+      // pitch, over an explosion's body and weight; and from it the storm, which only grows, with the buildings
+      // groaning and grinding as they are pulled apart)
+      const L = 11.5, h = at + 0.2;
+      duck(at, 0.02, 0.26);
+      dp('impact', { at: h, gain: 1.5 }); dp('braam', { at: h, gain: 1.25, shape: [[0, 1], [5, 0.7], [11, 0.001]] }); dp('downer', { at: h, gain: 1.2 });
+      dp('boom', { at: h, gain: 1.2, rate: 0.6 }); dp('slam', { at: h, gain: 1.0, rate: 0.7 }); dp('dark', { at: h, gain: 1.0, rate: 0.8 });
+      dp('crack', { at: h, gain: 1.0, rate: 0.6, air: 0.3 }); dp('thunder', { at: h + 0.03, gain: 1.0, rate: 0.7, air: 0.35 });
+      dp('deep', { at: h, gain: 1.4, rate: 0.4, bend: [1.8, 4], shape: [[0, 1], [2, 0.6], [5, 0.15], [8, 0.002]] });
+      dp('far', { at: h + 0.1, gain: 0.9, rate: 0.6 }); dp('tail', { at: h + 0.05, gain: 0.8, rate: 0.7 });
+      dp('gale', { at: h, gain: 1.7, rate: 1.0, loop: true, shape: [[0, 0.45], [L * 0.5, 0.8], [L, 1], [L + 1.2, 0.001]] })?.stop(h + L + 1.3);
+      dp('gusts', { at: h + 0.3, gain: 1.2, rate: 1.15, loop: true, shape: [[0, 0.3], [L * 0.6, 0.9], [L, 1], [L + 1, 0.001]] })?.stop(h + L + 1.1);
+      dp('rush', { at: h + 0.2, gain: 1.3, rate: 0.8, loop: true, shape: [[0, 0.1], [L * 0.5, 0.6], [L, 1], [L + 1, 0.001]] })?.stop(h + L + 1.1);
+      dp('whistle', { at: h + 1.0, gain: 0.8, rate: 0.9, loop: true, shape: [[0, 0.05], [L * 0.6, 0.6], [L, 1], [L + 0.5, 0.001]] })?.stop(h + L + 0.6);
+      dp('quake', { at: h, gain: 1.0, rate: 0.7, low: 500, loop: true, shape: [[0, 1], [L * 0.5, 0.7], [L, 0.9], [L + 1, 0.001]] })?.stop(h + L + 1.1);
+      dp('stress', { at: h + 0.6, gain: 0.9, rate: 0.9, loop: true, shape: [[0, 0.2], [2.5, 1], [L * 0.7, 0.8], [L, 0.001]] })?.stop(h + L + 0.1);
+      dp('grind', { at: h + 1.0, gain: 0.6, rate: 0.8, loop: true, shape: [[0, 0.1], [3, 1], [L * 0.7, 0.7], [L, 0.001]] })?.stop(h + L + 0.1);
+      dp('leaves', { at: h + 0.6, gain: 0.6, rate: 0.9, loop: true, shape: [[0, 0.3], [3, 1], [6, 0.5], [8, 0.001]] })?.stop(h + 8.2);
+    } else if (what === 'doomTear') dp(Math.random() < 0.5 ? 'rockbreak' : 'rubble', { at, gain: 0.5 + 0.06 * (o?.size ?? 3), rate: 0.7 + 0.2 * Math.random(), low: 2600, shape: [[0, 1], [0.8, 0.4], [1.6, 0.001]] })?.stop(at + 1.8);
+    // (a building coming apart: brick, stone and timber, one blow after another, harder as it pulls harder)
+    else if (what === 'doomCrash') { const names = ['bricks', 'rubble', 'rockbreak', 'rockhit', 'crack', 'thump', 'rockup'], k = o?.s ?? 0.5; dp(names[Math.floor(Math.random() * names.length)], { at, gain: 0.35 + 0.6 * k, rate: 0.6 + 0.4 * Math.random(), pan: (Math.random() - 0.5) * 1.2, shape: [[0, 1], [0.9, 0.4], [1.8, 0.001]] })?.stop(at + 1.9); }
+    else if (what === 'doomSlip') { dp('swoosh', { at, gain: 0.7, rate: 0.7 }); if (o?.whose === 'his') doomDragging = dp('doomscream-drag', { at: at + 0.1, gain: 0.9, to: head }); }
+    // (gone into it: and whatever he was saying is cut off with him)
+    else if (what === 'doomTake') { dp('swoosh', { at, gain: 0.7, rate: 1.5, shape: [[0, 1], [0.3, 0.001]] }); if (o?.whose === 'his') { doomCut(doomSpoken, at, 0.12); doomCut(doomYelled, at, 0.1); doomCut(doomDragging, at, 0.1); doomSpoken = null; doomYelled = null; doomDragging = null; } }
+    // (and then nothing: only something very low, going away)
+    else if (what === 'doomIn') { doomHush(0.07); duck(at, 0.02, 4.6); play('deep', { at: at + 0.05, gain: 0.5, rate: 0.3, low: 260, to: head, shape: [[0, 1], [1.2, 0.3], [2.2, 0.001]] })?.stop(at + 2.3); }
+  }
   function cue(what, o) {
+    if (what.startsWith('doom')) { doomCue(what, o); return; }
     if (what.startsWith('gather')) { moonCue(what, o); return; }
     if (what.startsWith('sun')) { sunCue(what, o); return; }
     const at = t();

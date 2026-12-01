@@ -11,6 +11,11 @@ const TAU = Math.PI * 2;
 
 // The emblems, in a square of 24 with its middle at 0, 0. Each is a list of paths; `fill` ones are filled in.
 const EMBLEMS = {
+  // Doom: a black disc, and three arms of the sky wound in to it
+  doom: [
+    { d: 'M-4.4 0 A4.4 4.4 0 1 0 4.4 0 A4.4 4.4 0 1 0 -4.4 0 Z', fill: true },
+    { d: [0, 1, 2].map((k) => { const a = (k / 3) * TAU - 0.5; return `M${P(9.8, a)}A8.4 8.4 0 0 1 ${P(6.4, a + 1.75)}`; }).join('') },
+  ],
   // a flame, and the heart of it
   fire: [
     { d: 'M0.4 -9.6 C4.6 -5.8 7.4 -2.6 7.4 2 A7.4 7.4 0 0 1 -7.4 2 C-7.4 -0.6 -6 -2.6 -4.4 -4.4 C-3.6 -2.6 -2.6 -1.6 -1.6 -1.2 C-0.2 -3.6 0.8 -6.4 0.4 -9.6 Z' },

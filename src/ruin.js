@@ -401,6 +401,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   // worst. With the hamlet alone it was about a thousand, and 11 ms. So it takes the nearest thousand and no more,
   // and gives them back a hundred and fifty a frame, the outermost first, so that they are never all in one place.
   const HOLD = 1000, OUT = 150, outgoing = [], moonWant = new Set();
+  // (Doom: those that went into it. They are out of the world until the meadow is put back.)
+  const eaten = new Set();
   let holeAt = null, holeFar = Infinity, moonFar = null;
   const holding = () => { let n = 0; for (let k = 0; k < cap.length; k++) if (cap[k]) n++; return n; };
   // ---- no more of the physics than the card can carry ----
@@ -852,7 +854,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
     reset() {
       relayQ.length = 0;
       wake();
-      outgoing.length = 0; holeAt = null; holeFar = Infinity; moonFar = null; moonWant.clear(); hung.length = 0;
+      outgoing.length = 0; holeAt = null; holeFar = Infinity; moonFar = null; moonWant.clear(); eaten.clear(); hung.length = 0;
       easing = 0; mendIn = 0; world.gravity = [0, 0, -GRAVITY];
       for (const g of groves) api.memory.setTree(g.n, trees0[g.n], true);
       pos.set(pos0); rot.set(rot0);
@@ -1326,7 +1328,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
      * slowly at first and then faster and faster, up and over to a place of its own on the ball, where it stays and
      * turns with it. `hurry`: what is on its way arrives at once (the ball is about to fall). Says how many it has.
      */
-    moon(c, R, turn, g, reach, rate, dt, hurry = false, loose = 1, inner = 0, most = HOLD) {
+    moon(c, R, turn, g, reach, rate, dt, hurry = false, loose = 1, inner = 0, most = HOLD, eat = false) {
       wake();
       // (`hurry`: true, what is on its way arrives at once; or how many times faster it comes. `loose`: R is the ball packed tight, and it is drawn so many times looser than that, outward from `inner`)
       const haste = hurry === true ? 6 : hurry || 1;
@@ -1337,7 +1339,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
         all.sort((a, b) => a - b);
         moonFar = all.length > HOLD ? all[HOLD - 1] + 0.5 : Infinity;
       }
-      reach = Math.min(reach, moonFar);
+      // (`eat`: Doom. What reaches the place is gone into it, and leaves room for the next: so there is no end to what it takes)
+      if (!eat) reach = Math.min(reach, moonFar);
       // where one that was taken is now: on its way, or in its place
       const fly = (o, at0) => {
         if (!o.docked) { o.e = Math.min(1, o.e + (dt / o.T) * haste); if (o.e >= 1) { o.docked = true; o.rad = Math.max(0.5, R - o.sink); } }
@@ -1375,6 +1378,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
       for (let k = 0; k < ids.length; k++) {
         const body = s.bodies[ids[k]];
         if (!body || (partOfK[k] && !logK[k])) continue;
+        if (eaten.has(k)) continue;
         let own = cap[k];
         if (!own) {
           // (what a tree was broken into is taken whatever else is true)
@@ -1394,6 +1398,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
           body.setFixed(true); body.set({ position: [400 + k * 3, 400, -200], velocity: [0, 0, 0], angularVelocity: [0, 0, 0] });
         }
         if (!own.moon) continue;
+        if (eat && own.docked) { cap[k] = null; eaten.add(k); continue; }
         have++;
         const was = own.p, at = fly(own, own.from);
         if (dt > 0) own.v = [(at[0] - was[0]) / dt, (at[1] - was[1]) / dt, (at[2] - was[2]) / dt];

@@ -7,7 +7,7 @@ the first spells still sound, more plainly, and what came later is silent). Both
 | | Without it | To get it |
 | --- | --- | --- |
 | The wizard and his moves (`public/people/`) | No duel, no menu: the page opens as the sandbox and says so at the foot of its first screen | The person signs in to Mixamo and downloads 17 files; then one Blender command. [The wizard](#the-wizard), below |
-| 68 recordings (`public/audio/`) | The first spells, footsteps and the meadow are only their part made in code; the Cleave, Gather's and Zenith's effects, a duel's sounds and the menus' are silent | `node tools/sounds.mjs fetch` (about 900 MB down, 10 MB kept). [The recordings](#the-recordings), below |
+| 73 recordings (`public/audio/`) | The first spells, footsteps and the meadow are only their part made in code; the Cleave, Gather's, Zenith's and Doom's effects, a duel's sounds and the menus' are silent | `node tools/sounds.mjs fetch` (about 900 MB down, 10 MB kept). [The recordings](#the-recordings), below |
 
 Rules for both: they are **not in this repo** and `.gitignore` keeps them out; **never commit them** to a repo other
 people can read, and never upload them anywhere as files of their own; a game you publish **may** contain them.
@@ -69,10 +69,10 @@ black hole, time stopped and wound back), footsteps and the meadow's own air eac
 this repo, and five footsteps on grass that are CC0 are in `public/sfx`. So a copy of this repo sounds, with nothing
 added, in those.
 
-What came later has no part made in code and is silent without the recordings: the Cleave, Gather's and Zenith's effects (their
+What came later has no part made in code and is silent without the recordings: the Cleave, Gather's, Zenith's and Doom's effects (their
 music is music, and is here), a duel's lightning, ward, wall of stone and hits, and the menus' sounds.
 
-The published game also lays **68 recordings** over those parts, cut into the 105 small files listed below. They come
+The published game also lays **73 recordings** over those parts, cut into the 110 small files listed below. They come
 from the Sonniss GDC Game Audio Bundles. Their licence (https://sonniss.com/gdc-bundle-license/) lets anyone use them in
 a game, free, with no credit needed, but does not let anyone pass the recordings on as files. Say in your game's
 credits that its sound uses Sonniss recordings, and don't call its sound CC0 or CC BY.
@@ -82,7 +82,7 @@ The music is not one of them: the title's three pieces, Gather's choir and Zenit
 
 ### Getting them
 
-1. **Ask the person first.** It downloads 68 files, about 900 MB, from `ftpmirror.your.org`, Sonniss's official mirror.
+1. **Ask the person first.** It downloads 73 files, about 960 MB, from `ftpmirror.your.org`, Sonniss's official mirror.
 2. Run `node tools/sounds.mjs fetch`. It needs Node 20 or later, and ffmpeg with libvorbis on the path. It puts the
    recordings in `sonniss/`, skips any already there, and cuts them into `public/audio` (about 10 MB).
 3. Run `node tools/sounds.mjs check`. It names every file and says `ok` or `MISSING`; it exits 0 when all are there.
@@ -92,6 +92,16 @@ To hear the game as it is without them, open it with `?bare` on its address.
 
 If the bundles are already on the PC, point at them instead of downloading: `SONNISS_DIR=<folder> node tools/sounds.mjs`,
 where `<folder>` holds `<year>/<library>/<file>` as named below (several folders: joined as PATH is).
+
+### Doom's screams
+
+Four more files in `public/audio` are not cut from one recording, and `tools/sounds.mjs` does not make them:
+`doomscream-cry.ogg`, `doomscream-drag.ogg`, `doomscream-soar.ogg` and `doomscream-fall.ogg`, the other wizard's screams
+in Doom. Each is two or three takes made with a voice model laid over Sonniss recordings of people screaming (GDC 2016
+Bottle Rocket Fx - Scream; GDC 2016 SoundBits - Screams & Shouts 2 - Humans; GDC 2018 Airborne Sound - Human), then
+driven hard. Because of those recordings they are kept out of this repo with the rest. Without them he does not scream;
+everything he and the other wizard say is in `public/voice/`, which is in the repo. Any screams will do in their place:
+one of about 2 s, one of about 7 s, and two of about 5 s.
 
 ### Using other recordings
 
@@ -104,6 +114,11 @@ column, and build. Each row says what the sound is for, so that a replacement ca
 | --- | --- | --- | --- | --- | --- |
 | `boom.ogg` | A large explosion, close: the body of the blast | GDC 2017 | Gamemaster Audio -  Explosion Sound Pack | explosion_large_08.wav | all of it |
 | `deep.ogg` | A deep explosion: the weight under the blast | GDC 2020 | Stefano Cremona - Explosions | DeepExplosion02.wav | all of it |
+| `gale.ogg` | A hurricane wind over open grass, blasting: the pull of Doom | GDC 2018 | Ivo Vicic - Bora wind - European local wind | 03 Wind_grass_ strong_hurricane blast 3.wav | a 33 s loop from 10 s in |
+| `riser.ogg` | A designed riser, climbing to a peak: the dread before Doom opens | GDC 2020 | Federico Soler Fernandez - Effective Trailer Risers | Riser 078.wav | all of it |
+| `braam.ogg` | A low brass blast, as in a trailer: the weight of Doom opening | GDC 2020 | Federico Soler Fernandez - Effective Trailer Braams | Braam 004 (D).wav | all of it |
+| `downer.ogg` | A designed fall in pitch, long and low: the day going out as Doom opens | GDC 2020 | Federico Soler Fernandez - Effective Trailer Downers | Downer 013.wav | all of it |
+| `impact.ogg` | A big designed impact: the blow of Doom opening | GDC 2019 | 3maze - IMPACTUS | mixed_impact_013.wav | all of it |
 | `tail.ogg` | A big explosion with a long tail: what rolls on after the blast | GDC 2020 | Stefano Cremona - Explosions | BigExplosion02.wav | 13 s from its first sound |
 | `far.ogg` | A distant blast: the blast come back from the hills | GDC 2018 | Lukas Tvrdon - Distant Blast | Distant Blast 38.wav | all of it |
 | `fireball.ogg` | A large fire taking: the ball of fire | GDC 2018 | Gregor Quendel - Designed Fire | Designed Fire - Impacts - Large, ignition 03.wav | 10 s from its first sound |
