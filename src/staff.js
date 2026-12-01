@@ -51,7 +51,7 @@ function build({ air, atlas }) {
   };
   // 御剑诀：法杖换成仙剑。剑身菱形截面、云头剑格、缠绳剑柄、环首，剑穗挂在 charm 上随风摆动。
   // (y 轴为剑的方向：剑尖在上；剑柄在 GRIP 处，与原法杖握点相同，剑光所在的 HEART 落在剑身上段)
-  const GOLD = '#d8ac4a', STEEL = '#dfe8f2';
+  const GOLD = '#d8ac4a', STEEL = '#d6d2c8';
   { // 剑身 —— kind 5（精钢），coil = (横向 -1..1, 0, 沿剑长 m)
     const y0 = -0.43, y1 = 0.39, N = 40, W = 0.019, Tk = 0.0042, pos = [], co = [];
     const wAt = (u) => (u < 0.86 ? W * (1 - 0.12 * u) : W * 0.9 * Math.sqrt(Math.max(0, (1 - u) / 0.14)));
@@ -133,13 +133,14 @@ function build({ air, atlas }) {
         } else if (vKind > 4.5) {
           // 精钢剑身：冷白微蓝，中脊一线剑光随施法颜色流动，越近剑尖越亮
           float across = abs(vCoil.x), u = vCoil.z;
-          alb = vTint * (0.78 + 0.22 * smoothstep(0.0, 1.0, across));
-          spec = 1.1;
+          alb = vTint * (0.5 + 0.5 * smoothstep(0.55, 0.95, across)) * (0.9 + 0.1 * sin(vRest.y * 140.0 + across * 9.0));
+          spec = 1.5;
           float ridge = 1.0 - smoothstep(0.0, 0.16, across);
           float flow = pow(0.5 + 0.5 * sin(u * 24.0 - uNow * 5.0), 6.0);
           lit = uGlow * uPower * (ridge * (0.15 + 0.6 * flow) * (0.3 + 0.7 * smoothstep(0.1, 0.8, u)) + 0.02);
           // 刃口一线高光
-          lit += vec3(1.0) * smoothstep(0.86, 1.0, across) * 0.25 * uShade;
+          lit += vec3(1.0) * smoothstep(0.9, 1.0, across) * 0.35 * uShade;
+          lit += uGlow * uPower * 0.35 * (1.0 - smoothstep(0.0, 0.05, across));
         } else if (vKind > 3.5) {
           // a leaf: lighter where it is turned to the sky
           alb *= 0.85 + 0.3 * smoothstep(0.0, 1.0, N.y * 0.5 + 0.5);
@@ -274,7 +275,7 @@ export function createStaff({ air, atlas }) {
   const want = new THREE.Color('#58d8ff'), cast = { power: 1, circle: 0, kick: 0 }, swing = new THREE.Vector2(), hang = new THREE.Quaternion(), sway = new THREE.Quaternion(), tilt = new THREE.Euler();
 
   const handOff = new THREE.Vector2();
-  const REST = V(0.3, 0.02, -0.82), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
+  const REST = V(0.34, -0.02, -1.2), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     scene, camera, hand: null,
     /** The spell in the staff: its colour, how strongly it is held, how far gathered (0 to 1), and the kick of one thrown. */
@@ -308,7 +309,7 @@ export function createStaff({ air, atlas }) {
       // 御剑诀：仙剑悬浮，随手势移动（hand: 0..1 屏幕位置）并轻轻起伏
       if (this.hand) { const hx = Math.max(0, Math.min(1, this.hand.x)) - 0.5, hy = Math.max(0, Math.min(1, this.hand.y)) - 0.5; handOff.x += (hx * 0.34 - handOff.x) * Math.min(1, dt * 30); handOff.y += (-hy * 0.2 - handOff.y) * Math.min(1, dt * 30); } else { handOff.x *= 1 - Math.min(1, dt * 4); handOff.y *= 1 - Math.min(1, dt * 4); }
       rig.position.x += handOff.x; rig.position.y += handOff.y + Math.sin(t * 1.7) * 0.008;
-      rig.rotation.set(-0.36 + lag.y * 0.5 + Math.sin(t * 0.9) * 0.008 + kx * 0.3 - cast.circle * 0.12, -0.3 + lag.x * 0.6, 0.4 + lag.x * 0.4 + Math.cos(walker.stride * 1.7) * 0.02 * s);
+      rig.rotation.set(-0.22 + lag.y * 0.5 + Math.sin(t * 0.9) * 0.008 + kx * 0.3 - cast.circle * 0.12, -0.25 + lag.x * 0.6, 0.62 + lag.x * 0.4 + Math.cos(walker.stride * 1.7) * 0.02 * s);
       gem.rotation.y = t * 0.7; gem.position.y = HEART.y + Math.sin(t * 1.4) * 0.006;
       for (const o of chips) { const a = t * o.sp + o.ph; o.m.position.set(HEART.x + Math.cos(a) * o.r, gem.position.y + o.y + Math.sin(a * 1.7) * 0.008, Math.sin(a) * o.r); o.m.rotation.set(a * 1.3, a * 0.9, 0.4); }
       // the charm hangs straight down whatever way the staff is held, and swings after a turn of the head or a step
