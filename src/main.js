@@ -80,7 +80,7 @@ const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 // If making the game fails, they are told so, and are not left looking at a circle that will never close.
 let ready = false;
-const failed = (e) => { if (ready || !loading?.isConnected) return; loading.textContent = 'Could not start: reload the page'; loading.classList.add('failed'); console.error('loading failed:', e?.reason ?? e?.error ?? e?.message ?? e); };
+const failed = (e) => { if (ready || !loading?.isConnected) return; loading.textContent = '无法启动：请刷新页面'; loading.classList.add('failed'); console.error('loading failed:', e?.reason ?? e?.error ?? e?.message ?? e); };
 addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
@@ -94,7 +94,7 @@ renderer.autoClear = false;
   const gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
   const card = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : '';
   if (!capture && !q.has('slow') && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
-    if (loading) { loading.textContent = 'Turn on hardware acceleration in your browser'; loading.classList.add('failed'); }
+    if (loading) { loading.textContent = '请在浏览器里打开硬件加速'; loading.classList.add('failed'); }
     console.warn('drawn on the processor:', card);
     await new Promise(() => {});
   }
@@ -126,7 +126,7 @@ fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProj
 if (q.has('marks')) { world.mark(-5, 27, 4.5, 0, 1); world.mark(5.5, 26, 4.5, 1, 1); }
 lap('world');
 
-say('Taking up the staff');
+say('祭剑');
 await turn();
 const walker = new Walker(world);
 const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas });
@@ -260,7 +260,7 @@ const fx = createFx(air);
 scene.add(fx.group);
 // things to break: what is built in the meadow, standing on Patch's destruction physics. Where there is no WebGPU, none.
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
-say('Raising the walls');
+say('起楼阁');
 await turn();
 const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn, slowCard: Number(q.get('slowcard')) || 1, share0: grade.name === 'low' ? 0.6 : grade.name === 'medium' ? 1 : 2, rung0: grade.name === 'low' ? 1 : 0 }).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
@@ -593,7 +593,7 @@ const lab = window.lab = {
 };
 void head;
 
-say('Letting the light in');
+say('天光初透');
 await turn();
 if (!capture) await post.compile(scene, camera, staff);
 lap('shaders');
@@ -635,7 +635,7 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
   tick(1 / 60);
-  if (!capture) { await gpuDone(); say('Letting the light in'); await turn(); }
+  if (!capture) { await gpuDone(); say('天光初透'); await turn(); }
   timings.warm.push(Math.round(performance.now() - t));
 }
 world.warm?.(false);
@@ -680,7 +680,7 @@ if (!capture) {
     if (as === shownAs) return;
     shownAs = as;
     hint.innerHTML = as === 'keys' ? keysTold : padTold();
-    if (bookTip) { bookTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">Tab</span>' : G('book'); bookTip.querySelector('.w').textContent = 'Spellbook'; }
+    if (bookTip) { bookTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">Tab</span>' : G('book'); bookTip.querySelector('.w').textContent = '秘册'; }
     if (resetTip) { resetTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">R</span>' : G('north'); resetTip.querySelector('.w').textContent = as === 'keys' ? 'Reset' : 'Hold to reset'; }
     resume.textContent = as === 'keys' ? 'Click to carry on' : 'Press Start to carry on';
     if (cutTip) cutTip.innerHTML = as === 'keys' ? 'Drag to cut' : `Hold ${G('r2')}, sweep ${G('rs')}`;
@@ -788,58 +788,58 @@ if (!capture) {
     main: () => ({
       text: net?.state.why ? `<p><b>${WHY[net.state.why] ?? 'Could not connect'}</b></p>` : '',
       lines: [
-        { do: 'sandbox', text: 'Sandbox' },
-        { do: 'friend', text: 'Play a friend', off: !online },
-        { do: 'quick', text: 'Quick match', off: !online },
-        { do: 'practise', text: 'Practise' },
-        dev && { do: 'rules', text: 'Rules', value: duel.sets[rulesKey].name },
-        { do: 'controls', text: 'Controls' },
-        { do: 'settings', text: 'Settings' },
-        { do: 'credits', text: 'Credits' },
+        { do: 'sandbox', text: '自在修行' },
+        { do: 'friend', text: '与道友切磋', off: !online },
+        { do: 'quick', text: '快速斗法', off: !online },
+        { do: 'practise', text: '练功' },
+        dev && { do: 'rules', text: '规则', value: duel.sets[rulesKey].name },
+        { do: 'controls', text: '操作' },
+        { do: 'settings', text: '设置' },
+        { do: 'credits', text: '致谢' },
       ],
       after: online ? '' : '<p class="small">Duels against other players are played on Patch</p>',
     }),
-    friend: () => ({ title: 'Play a friend', text: `<p>Send your friend the link</p>${copied && !copied.copied ? `<p class="link">${copied.link}</p>` : ''}`, lines: [{ do: 'copy', text: copied?.copied ? 'Link copied' : 'Copy link' }, BACK] }),
+    friend: () => ({ title: '与道友切磋', text: `<p>Send your friend the link</p>${copied && !copied.copied ? `<p class="link">${copied.link}</p>` : ''}`, lines: [{ do: 'copy', text: copied?.copied ? '链接已复制' : '复制链接' }, BACK] }),
     // (nobody may be looking just then: the wait can be spent against the game's own rival, and the match begins
     // over it when someone comes)
-    quick: () => ({ title: 'Quick match', text: '<p>Looking for a rival</p>', lines: [{ do: 'warmup', text: 'Practise while you wait' }, BACK] }),
-    joining: () => ({ title: 'Play a friend', text: '<p>Joining</p>', lines: [] }),
-    rules: () => ({ title: 'Rules', text: '<p class="small">Which rules a duel is fought by, while they are being tried</p>', lines: [...Object.entries(duel.sets).map(([k, v]) => ({ do: 'pick', rules: k, text: v.name, on: k === rulesKey })), BACK] }),
+    quick: () => ({ title: '快速斗法', text: '<p>Looking for a rival</p>', lines: [{ do: 'warmup', text: '等待时先练功' }, BACK] }),
+    joining: () => ({ title: '与道友切磋', text: '<p>Joining</p>', lines: [] }),
+    rules: () => ({ title: '规则', text: '<p class="small">Which rules a duel is fought by, while they are being tried</p>', lines: [...Object.entries(duel.sets).map(([k, v]) => ({ do: 'pick', rules: k, text: v.name, on: k === rulesKey })), BACK] }),
     controls: () => ({
-      title: 'Controls',
+      title: '操作',
       text: `<div class="keys">${(device === 'pad' ? (duel
-        ? [[G('ls'), 'Move'], [G('rs'), 'Aim'], [G('south'), 'Jump, and again in the air'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, 'Lightning'], [`${G('r1')} held`, 'Fire, larger the longer'], [G('l2'), 'Ward'], [G('west'), 'Wall of stone'], [G('north'), 'Explosion'], [`${G('l1')} held`, 'Frost'], [G('r3'), 'Change the view'], [G('start'), 'Pause']]
-        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint'], [G('south'), 'Jump'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : [])] : []), [`${G('north')}, held`, 'Reset the meadow'], [G('r3'), 'Change the view'], [G('start'), 'Pause']])
-        : duel ? [['W A S D', 'Move'], ['Space', 'Jump, and again in the air'], ['Shift', 'Dash; upward with Space'], ['Left button, tapped', 'Lightning'], ['Left button, held', 'Fire, larger the longer'], ['Right button', 'Ward'], ['F', 'Wall of stone'], ['Q or the wheel', 'Explosion'], ['E, held', 'Frost'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off']]
-        : [['W A S D', 'Move'], ['Shift', 'Dash; upward with Space. Held on, sprint'], ['Space', 'Jump'], ['Left button', 'Cast; hold for more'], [`${keysSaid()}, or the wheel`, 'Change spell'], ['Tab', 'The book of spells: a click takes a spell up; Tab again shuts it'], ['A spell with no key, taken up', 'The wheel of keys asks which key: click one'], ['Right button held, in the book', 'The wheel of keys: on a spell, flick to a key and let go to tie it there'], [`${keysSaid()}, in the book`, 'Tie the spell pointed at to that key at once'], ['The wheel, in the book', 'Turn the page'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), [`${keyOf('cleave')}: click, then drag`, 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${keyOf('zenith')}: hold`, 'Zenith: look where, let go to throw']] : [])] : []), ['R', 'Reset the meadow'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
+        ? [[G('ls'), '移动'], [G('rs'), '瞄准'], [G('south'), '跳跃，空中可再跳'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, '雷诀'], [`${G('r1')} held`, '火诀，按得越久越大'], [G('l2'), '护身'], [G('west'), '石壁'], [G('north'), '天雷'], [`${G('l1')} held`, '玄冰'], [G('r3'), '切换视角'], [G('start'), '暂停']]
+        : [[G('ls'), '移动'], [G('rs'), '看'], [G('l3'), '疾奔'], [G('south'), '跳跃'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), '施法；按住蓄力'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, '换法诀'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, '开天剑：时间停住，拖出一道线，松开就斩'], [G('l2'), '开天剑：取消'], ...(gather ? [[`${G('r2')} held, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, '大日：看向哪里，松开就掷出']] : [])] : []), [`${G('north')}, held`, '重置山野'], [G('r3'), '切换视角'], [G('start'), '暂停']])
+        : duel ? [['W A S D', '移动'], ['空格', '跳跃，空中可再跳'], ['Shift', '冲刺；配合空格向上'], ['左键点按', '雷诀'], ['左键按住', '火诀，按得越久越大'], ['右键', '护身'], ['F', '石壁'], ['Q 或滚轮', '天雷'], ['按住 E', '玄冰'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '声音开关']]
+        : [['W A S D', '移动'], ['Shift', '冲刺；配合空格向上，按住则疾奔'], ['空格', '跳跃'], ['左键', '施法；按住蓄力'], [`${keysSaid()}, or the wheel`, '换法诀'], ['Tab', '法诀秘册：点一下取一道法诀；再按 Tab 合上'], ['取了一道没有键位的法诀', '键位轮会问放在哪个键：点一个'], ['秘册里按住右键', '键位轮：指着法诀，拨向一个键，松开就放上去'], [`${keysSaid()}, in the book`, '把指着的法诀立刻放到这个键上'], ['秘册里滚轮', '翻页'], ...(COLOSSUS ? [['第十一道：按住再松开', '法天象地：巨人往法阵处劈下']] : []), [`${keyOf('cleave')}: click, then drag`, '开天剑：时间停住，拖出一道线，松开就斩'], ['右键', '开天剑：取消'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${keyOf('zenith')}: hold`, '大日：看向哪里，松开就掷出']] : [])] : []), ['R', '重置山野'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '声音开关'], ['H', '隐藏底部操作提示']]).map(([a, b]) => key(a, b)).join('')}</div>`,
       lines: [BACK],
     }),
     settings: () => ({
-      title: 'Settings',
+      title: '设置',
       lines: [
-        { do: 'sound', text: 'Sound', value: SET.sound ? 'on' : 'off' },
-        { do: 'volume', text: 'Volume', slide: SET.volume, home: 1, value: `${Math.round(SET.volume * 100)}%`, off: !SET.sound },
-        dev && { do: 'menus', text: 'Menu sounds', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? 'paper', off: !SET.sound },
-        music && { do: 'music', text: 'Music', value: SET.music ? 'on' : 'off' },
-        music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
-        { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
-        { do: 'quality', text: 'Quality', value: grade.fixed ? grade.name : GRADES.includes(SET.quality) ? SET.quality : `auto (${grade.name})`, off: grade.fixed },
-        { do: 'fps', text: 'Frame rate', value: SET.fps ? 'shown' : 'hidden' },
-        { do: 'mouse', text: 'Mouse sensitivity', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
-        dev && { do: 'look', text: 'Looking about', value: LOOKS[SET.look] ?? 'as made' },
-        { do: 'padkind', text: 'Controller shown as', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
-        { do: 'defaults', text: 'Reset to defaults' },
+        { do: 'sound', text: '声音', value: SET.sound ? '开' : '关' },
+        { do: 'volume', text: '音量', slide: SET.volume, home: 1, value: `${Math.round(SET.volume * 100)}%`, off: !SET.sound },
+        dev && { do: 'menus', text: '菜单音效', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? 'paper', off: !SET.sound },
+        music && { do: 'music', text: '音乐', value: SET.music ? '开' : '关' },
+        music && !begun && { do: 'piece', text: '曲目', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
+        { do: 'view', text: '视角', value: SET.behind ? '身后视角' : '第一人称' },
+        { do: 'quality', text: '画质', value: grade.fixed ? grade.name : GRADES.includes(SET.quality) ? SET.quality : `auto (${grade.name})`, off: grade.fixed },
+        { do: 'fps', text: '帧率', value: SET.fps ? '显示' : '隐藏' },
+        { do: 'mouse', text: '鼠标灵敏度', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
+        dev && { do: 'look', text: '环顾', value: LOOKS[SET.look] ?? 'as made' },
+        { do: 'padkind', text: '手柄显示为', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
+        { do: 'defaults', text: '恢复默认' },
         BACK,
       ],
     }),
     // (in a game: stopped, or, against another player, only the mouse let go, for their page goes on)
     pause: () => ({
-      title: net?.playing ? '' : 'Paused', esc: 'resume',
-      lines: [{ do: 'resume', text: 'Resume' }, { do: 'controls', text: 'Controls' }, { do: 'settings', text: 'Settings' }, { do: 'leave', text: net?.playing ? 'Leave the duel' : 'Leave to the title' }],
+      title: net?.playing ? '' : '暂停', esc: 'resume',
+      lines: [{ do: 'resume', text: '继续' }, { do: 'controls', text: '操作' }, { do: 'settings', text: '设置' }, { do: 'leave', text: net?.playing ? '离开斗法' : '回到标题' }],
     }),
     credits: () => ({
-      title: 'Credits',
-      text: '<p><b>Small Magic</b> is made by blendi, with Patch.</p><p>Music: "Achaidh Cheide", "Enchanted Valley" and "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com), licensed Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p><p>Gather\'s choir: "Agnus Dei X" by Kevin MacLeod, under the same licence. Zenith\'s music: "Fate and Fortune" by Scott Buckley, released under CC-BY 4.0, www.scottbuckley.com.au</p><p>The meadow, the staff, the spells and their circles are made in code. The medallions and the frame of a life are painted with image models.</p><p>The wizard and his moves are from Mixamo. The recordings are from the Sonniss GDC Game Audio Bundles.</p><p>Built on three.js, and on three-avbd by Steven Bobyn for what breaks.</p>',
+      title: '致谢',
+      text: '<p><b>御剑诀 · SwordMudra</b> 改编自 blendi 在 Patch 上制作的 <b>Small Magic</b>（经原作者许可）：仙剑、手势御剑与中式古建为改编所加，其余皆是原作。</p><p><b>Small Magic</b> is made by blendi, with Patch.</p><p>Music: "Achaidh Cheide", "Enchanted Valley" and "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com), licensed Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p><p>Gather\'s choir: "Agnus Dei X" by Kevin MacLeod, under the same licence. Zenith\'s music: "Fate and Fortune" by Scott Buckley, released under CC-BY 4.0, www.scottbuckley.com.au</p><p>The meadow, the staff, the spells and their circles are made in code. The medallions and the frame of a life are painted with image models.</p><p>The wizard and his moves are from Mixamo. The recordings are from the Sonniss GDC Game Audio Bundles.</p><p>Built on three.js, and on three-avbd by Steven Bobyn for what breaks.</p>',
       lines: [BACK],
     }),
   };
@@ -861,7 +861,7 @@ if (!capture) {
     toTitle('main');
   };
   const menu = !testing ? createMenu({
-    root: lobby, name: '<span class="logo" role="img" aria-label="Small Magic"></span>', under: duel ? 'a duel of wizards' : 'a meadow, and eleven spells', pages,
+    root: lobby, name: '<span class="logo cn" role="img" aria-label="御剑诀">御剑诀</span>', under: duel ? '修士斗法' : '一片山野，十余道法诀，一柄仙剑', pages,
     hear: (what, l) => { if (l?.do !== 'menus') sound?.cue('menu', { set: SET.menu, what: what === 'choose' && ['practise', 'friend', 'quick', 'sandbox'].includes(l?.do) ? 'start' : what }); },
     act: (l) => {
       const act = l.do;
@@ -1002,7 +1002,7 @@ if (!capture) {
   };
   requestAnimationFrame(padWatch);
   // (with a pad plugged in, they are told it can begin the game too)
-  addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = 'Click, or press any button, to begin'; });
+  addEventListener('gamepadconnected', () => { if (!testing) begin.textContent = '点击或按任意键开始'; });
   // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
   window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, grade.ratio) * grade.scale); fitView(); });
   // ready: the bar is full, and they are asked to begin

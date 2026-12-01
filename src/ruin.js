@@ -21,6 +21,19 @@ const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 function lookOf(p) {
   const r = p.role, m = p.mat;
   if (m === 'earth') return [r === 'sod' ? 11 : 12, '#80603f'];
+  // 御剑诀：中式构件——朱漆柱、青绿彩画的梁枋与斗拱、格扇、匾、金顶、铜钟，红墙，灰砖槛墙，琉璃瓦与青瓦
+  const CN = { pillar: [13, '#9c2b1f'], beam: [14, '#2c5d72'], bracket: [14, '#2f6e57'], board: [13, '#7a2a1f'], lattice: [15, '#86321f'], plaque: [13, '#1e3854'], gold: [13, '#d6a83e'], bell: [13, '#5a6a50'], jar: [13, '#4e3420'] };
+  if (CN[r]) return CN[r];
+  if (r === 'redwall') return [2, '#a63a2d'];
+  if (r === 'dado') return [5, '#7a7670'];
+  if (r === 'plinth' || r === 'step') return [0, '#c4bdae'];
+  if (r === 'stele') return [0, '#6f6c66'];
+  if (m === 'tile') {
+    const x = r.endsWith('-x') ? 8 : 3;
+    if (r.startsWith('jtile')) return [x, '#d09e30'];
+    if (r.startsWith('gtile')) return [x, '#2f7a63'];
+    return [x, { jridge: '#b98a2a', gridge: '#25604e', ridge: '#3b4148', chiwen: '#3d4a47' }[r] ?? '#4f565e'];
+  }
   if (r === 'paving') return [6, '#b7ab96'];
   if (r === 'footing') return [0, '#8d877b'];
   if (m === 'stone') return [0, { fieldstone: '#9a9488', kerb: '#9a9488', base: '#958e80', band: '#8f897c', quoin: '#d8cfb9', ashlar: '#cdc3ac', drum: '#d2c8b1', foot: '#c3b9a2', cap: '#8f8a80' }[r] ?? '#b3a995'];
@@ -120,7 +133,25 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   float grey = 1.0, glow = 0.0;
   // how far above the ground this is: the foot of a wall is damp, and green
   float pUp = vWorld.y - texture2D(tHeight, mapUv(vWorld.xz)).r, damp = 1.0 - smoothstep(0.0, 1.5, pUp + (aNoise(vWorld.xz * 1.7 + vWorld.y) - 0.5) * 0.9);
-  if (look > 10.5) {
+  if (look > 12.5) {
+    if (look < 13.5) {
+      // 漆（朱红、金、铜、匾）：刷得匀，边上略深
+      pAlb = vTint * (0.94 + 0.1 * aNoise(uv * 2.0 + vSeed.xy * 20.0)) * (1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.03, pEdge)));
+    } else if (look < 14.5) {
+      // 彩画：青绿相间，金线分开
+      float g = fract(along / 0.55 + vSeed.x * 0.5);
+      pAlb = mix(vTint, vec3(0.2, 0.42, 0.3), step(0.5, g));
+      pAlb = mix(pAlb, vec3(0.88, 0.68, 0.27), 1.0 - smoothstep(0.015, 0.04, min(abs(g - 0.5), min(g, 1.0 - g))));
+      pAlb *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.025, pEdge));
+    } else {
+      // 格扇：朱红的棂条，格心糊着纸，后面透一点暖光
+      vec2 g = fract(uv / 0.12 + vSeed.xy), f = min(g, 1.0 - g);
+      float bar = max(1.0 - smoothstep(0.1, 0.18, min(f.x, f.y)), 1.0 - smoothstep(0.035, 0.07, pEdge));
+      pAlb = mix(vec3(0.88, 0.8, 0.62), vTint, bar);
+      glow = 0.1 * (1.0 - bar);
+    }
+    grey = 0.0;
+  } else if (look > 10.5) {
     // earth broken out of the meadow: clods all through, a darker line of topsoil under the face that was uppermost,
     // and on a sod that face still has its turf, the green of the meadow where it lies
     pAlb = vTint * (0.78 + 0.4 * smoothstep(0.25, 0.75, aNoise3(vLocal * 3.2 + vSeed * 20.0))) * (0.9 + 0.2 * vSeed.x);
@@ -159,12 +190,13 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
   } else if (look < 3.5 || look > 7.5 && look < 8.5) {
     // tiles: in rows down the slope, each row half a tile along from the last; every tile its own red, its foot rounded and in the shadow of the row above
     vec2 t = look > 7.5 ? vLocal.yx : vLocal.xy; float hs = look > 7.5 ? vHalf.x : vHalf.y;
-    if (nl.z > 0.5 && hs > 0.3) {
-      float row = (t.y * vLook.y + hs) / 0.3404, id = floor(row), fr = fract(row), col = t.x / 0.27 + 0.5 * mod(id, 2.0) + vSeed.x, fc = fract(col);
-      pAlb = vTint * (0.78 + 0.42 * pHash(vec2(id + vSeed.y * 40.0, floor(col))));
-      pAlb *= 1.0 - 0.5 * smoothstep(0.76, 0.9, fr + 0.17 * pow(abs(fc - 0.5) * 2.0, 2.0));
-      pAlb *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 0.06, min(fc, 1.0 - fc))) * (1.0 - smoothstep(0.7, 0.9, fr));
-      pAlb *= 1.0 + 0.16 * smoothstep(0.3, 0.0, fr);
+    if (nl.z > 0.5 && hs > 0.2) {
+      // 御剑诀：筒瓦一垄垄顺坡而下，垄上圆起、受光，垄间是板瓦的沟；每节瓦之间一道细缝
+      float col = t.x / 0.24 + vSeed.x * 3.0, fc = fract(col), row = (t.y * vLook.y + hs) / 0.3, fr = fract(row);
+      float barrel = smoothstep(0.06, 0.2, fc) * (1.0 - smoothstep(0.62, 0.76, fc)), round = sin(clamp((fc - 0.06) / 0.7, 0.0, 1.0) * 3.14159);
+      pAlb = vTint * (0.86 + 0.24 * pHash(vec2(floor(col), floor(row) + vSeed.y * 40.0)));
+      pAlb *= mix(0.5, 0.78 + 0.5 * round, barrel);
+      pAlb *= 1.0 - 0.3 * barrel * (1.0 - smoothstep(0.0, 0.07, min(fr, 1.0 - fr)));
     } else pAlb *= 0.8;
     grey = 0.0;
   } else if (look < 4.5) {

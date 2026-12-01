@@ -29,19 +29,19 @@ export const COLOSSUS = new URLSearchParams(location.search).has('colossus');
 // where they differ). `art`: the number of its painted medallion in public/ui, where that is not its place in this
 // list. What the wizard wrote in its margins is in notes.js, and his drawing of it is public/book/study-<key>.webp.
 export const SPELLS = [
-  { key: 'fire', name: 'Fire', colour: '#ff7a1c', pour: false, sides: 3, says: 'A bolt that bursts where it lands, and sets light to what will burn.', cast: 'Hold for a ball of it, let go to throw' },
-  { key: 'frost', name: 'Frost', colour: '#9fe6ff', pour: true, sides: 6, says: 'Cold that whitens the grass, puts out fire, and freezes water hard enough to walk on.', cast: 'Hold to pour it' },
-  { key: 'wind', name: 'Wind', colour: '#dffff0', pour: false, sides: 4, says: 'A gust that lays the grass flat, strips the leaves, and drives fire on.', cast: 'Hold for a wider one, let go to throw' },
-  { key: 'growth', name: 'Growth', colour: '#7dff5a', pour: true, sides: 5, says: 'What was burnt or frozen comes back, and more: long grass, and flowers where there were none.', cast: 'Hold to pour it' },
-  { key: 'explosion', name: 'Explosion', colour: '#ff4a1c', pour: false, sides: 8, says: 'Circles gather in the sky over a place, and then nothing is left standing there.', cast: 'Hold until it goes; let go sooner and it comes to nothing' },
-  { key: 'singularity', name: 'Singularity', colour: '#a06bff', pour: false, sides: 7, says: 'A black hole, held open over a place. It takes in whatever is near, and throws it all out as it shuts.', cast: 'Hold it open, let go to shut it' },
-  { key: 'tornado', name: 'Tornado', colour: '#8fe0e4', pour: false, sides: 9, says: 'A whirlwind called down over a place, and led about by where the staff points.', cast: 'Hold to lead it, let go to leave it' },
-  { key: 'time', name: 'Time', colour: '#ffd98a', pour: false, sides: 12, says: 'Everything stops where it is, and you walk on. Wound back, what was broken mends.', cast: 'Press to stop it, hold to wind it back, press again to let it go' },
-  { key: 'cleave', name: 'Cleave', colour: '#fff1c9', pour: false, sides: 2, says: 'A line drawn across the view. Everything it crosses comes apart along it, the hill too.', cast: { keys: 'Click to stop time, drag the line, let go to cut', pad: 'Press to stop time, hold and sweep the line, let go to cut' } },
-  { key: 'gather', name: 'Gather', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: 'A dark bead goes up before the sun, and the meadow goes up to it: stones, trees, the land. Then it falls.', cast: 'Hold, facing the sun; let go to drop it' },
-  { key: 'zenith', name: 'Zenith', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: 'A sun made over the staff. It carries you up into the sky under it, and is thrown at where you look.', cast: 'Hold, and it lifts you; look where it should go; let go to throw it' },
-  { key: 'doom', name: 'Doom', colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: 'One word, said as if it were nothing. Then a hole opens in the sky and takes everything: the meadow, the other wizard, and you.', cast: 'Press once. There is no stopping it' },
-  { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: 'A giant written in light stands up behind you, and brings his staff down the way you face.', cast: 'Hold to raise him, let go for the blow' },
+  { key: 'fire', name: '离火诀', colour: '#ff7a1c', pour: false, sides: 3, says: '一道火符，落处炸开，能烧的都会烧起来。', cast: '按住凝成火球，松开掷出' },
+  { key: 'frost', name: '玄冰诀', colour: '#9fe6ff', pour: true, sides: 6, says: '寒气所到，草木皆白，能灭火，能把水冻得可以行走。', cast: '按住倾泻寒气' },
+  { key: 'wind', name: '巽风诀', colour: '#dffff0', pour: false, sides: 4, says: '一阵罡风，压平青草，卷走落叶，还会助长火势。', cast: '按住让风更宽，松开放出' },
+  { key: 'growth', name: '回春诀', colour: '#7dff5a', pour: true, sides: 5, says: '烧焦冻坏的都会长回来，还更多：长草，没有花的地方也开出花来。', cast: '按住倾泻生机' },
+  { key: 'explosion', name: '九霄雷诀', colour: '#ff4a1c', pour: false, sides: 8, says: '天上一圈圈法阵聚在一处，然后那里什么也不剩。', cast: '按到它落下；松得太早就散了' },
+  { key: 'singularity', name: '吞天诀', colour: '#a06bff', pour: false, sides: 7, says: '在一处撑开一个黑洞，附近的东西都被吸进去，合上时再全部抛出。', cast: '按住撑开，松开合上' },
+  { key: 'tornado', name: '龙卷诀', colour: '#8fe0e4', pour: false, sides: 9, says: '召来一道旋风，剑指何处，它就往何处去。', cast: '按住引着它走，松开就由它去' },
+  { key: 'time', name: '光阴诀', colour: '#ffd98a', pour: false, sides: 12, says: '万物停在原处，只有你还能走。倒转光阴，碎了的都会复原。', cast: '按一下定住，按住倒转，再按一下放开' },
+  { key: 'cleave', name: '开天剑', colour: '#fff1c9', pour: false, sides: 2, says: '在眼前划一道线，线过之处一分为二，连山也一样。', cast: { keys: '点一下定住时间，拖出那道线，松开就斩', pad: '按一下定住时间，按住扫出那道线，松开就斩' } },
+  { key: 'gather', name: '移山诀', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: '一颗暗珠升到日前，山野随它而起：石头、树木、大地。然后落下。', cast: '面向太阳按住；松开砸下' },
+  { key: 'zenith', name: '大日诀', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: '剑上凝出一轮小太阳，把你带上高空，再朝你看的地方掷出。', cast: '按住升空；看向目标；松开掷出' },
+  { key: 'doom', name: '寂灭诀', colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '一句话，说得像没什么。然后天上开出一个洞，吞掉一切：山野、对手，还有你。', cast: '按一次。无法收回' },
+  { key: 'colossus', name: '法天象地', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: '一尊光写成的巨人在你身后站起，朝你面向的地方一剑劈下。', cast: '按住召出，松开劈下' },
 ].filter((s) => s.key !== 'colossus' || COLOSSUS);
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
 export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];

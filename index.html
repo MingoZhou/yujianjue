@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Small Magic</title>
+    <title>御剑诀 · SwordMudra</title>
     <link rel="icon" href="data:," />
     <link rel="preload" as="image" href="ui/loading.webp">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet" />
     <style>
       html, body { margin: 0; height: 100%; background: #0d0919; overflow: hidden; }
       #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -27,6 +29,9 @@
       @keyframes mote { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 12% { opacity: var(--o, 0.8); } 50% { transform: translate(var(--x, 2vh), -9vh) scale(1); } 88% { opacity: var(--o, 0.8); } 100% { transform: translate(calc(var(--x, 2vh) * -0.6), -19vh) scale(0.7); opacity: 0; } }
       #front { position: absolute; left: 9vh; top: 13vh; width: min(78vh, 84vw); }
       /* the name: its own lettering, flat and of one colour (ui/logo.webp is only its shape) */
+      /* 御剑诀：名字用字写，不用原作的字形图 */
+      .logo.cn { width: auto; aspect-ratio: auto; background: none; -webkit-mask: none; mask: none; font-family: 'Ma Shan Zheng', 'STXingkai', 'STKaiti', 'KaiTi', 'Kaiti SC', serif; font-size: min(13vh, 15vw); line-height: 1; letter-spacing: 0.08em; color: #f4dca6; white-space: nowrap; }
+      .logo.cn small { display: block; margin: 1.2vh 0 0 0.6vh; font-family: 'Palatino Linotype', Georgia, serif; font-size: 2.1vh; letter-spacing: 0.5em; opacity: 0.75; }
       .logo { display: block; width: min(70vh, 78vw); aspect-ratio: 1500 / 171; background: #f4dca6; -webkit-mask: url(ui/logo.webp) center / contain no-repeat; mask: url(ui/logo.webp) center / contain no-repeat; filter: drop-shadow(0 0.3vh 1.6vh rgba(10, 7, 22, 0.7)); }
       /* the seven spells, lit one after another as the loading goes */
       #sigil { display: flex; gap: 1.5vh; margin: 6.4vh 0 0 0.4vh; --p: 0.02; }
@@ -324,9 +329,9 @@
       <div id="shade"></div>
       <div id="motes"></div>
       <div id="front">
-        <span class="logo" role="img" aria-label="Small Magic"></span>
+        <span class="logo cn" role="img" aria-label="御剑诀">御剑诀<small>SWORDMUDRA</small></span>
         <div id="sigil"></div>
-        <div id="said"><span id="loading">Waking the meadow</span><span id="begin" hidden>Click to begin</span></div>
+        <div id="said"><span id="loading">山中初醒</span><span id="begin" hidden>点击开始</span></div>
       </div>
       <div id="note" hidden></div>
     </div>
@@ -342,20 +347,20 @@
         for (let i = 0; i < 22; i++) { const m = document.createElement('i'); m.style.cssText = `left:${(38 + 50 * rnd()).toFixed(1)}%;top:${(34 + 46 * rnd()).toFixed(1)}%;--d:${(8 + 9 * rnd()).toFixed(1)}s;--w:${(-17 * rnd()).toFixed(1)}s;--x:${(-3 + 6 * rnd()).toFixed(1)}vh;--o:${(0.45 + 0.5 * rnd()).toFixed(2)}`; motes.appendChild(m); }
       })();
     </script>
-    <div id="pause" class="sheet" hidden><div><h1>Paused</h1><p id="resume">Click to carry on</p><p><em>M: sound on or off &middot; H: the controls</em></p></div></div>
+    <div id="pause" class="sheet" hidden><div><h1>暂停</h1><p id="resume">点击继续</p><p><em>M：声音开关 &middot; H：操作提示 &middot; G：手势御剑</em></p></div></div>
     <div id="aim"></div>
     <div id="spells"></div>
     <div id="book" hidden></div>
-    <div id="reset-tip" hidden><span class="k"></span><span class="w">Reset</span></div>
-    <div id="book-tip" hidden><span class="k"></span><span class="w">Spellbook</span></div>
+    <div id="reset-tip" hidden><span class="k"></span><span class="w">重置</span></div>
+    <div id="book-tip" hidden><span class="k"></span><span class="w">秘册</span></div>
     <div id="grade-note" hidden></div>
     <div id="fps" hidden></div>
-    <div id="grab" hidden>Click to play</div>
-    <div id="seek" hidden>Looking for a rival</div>
-    <div id="cut-tip" hidden>Drag to cut</div>
+    <div id="grab" hidden>点击进入</div>
+    <div id="seek" hidden>正在寻找对手</div>
+    <div id="cut-tip" hidden>拖动划线，松开即斩</div>
     <div id="cam" hidden><video id="cam-video" playsinline muted></video><canvas id="cam-overlay" width="480" height="360"></canvas><div class="bar"><span id="cam-stat">加载手势模型…</span><button id="cam-calib" type="button">重新标定</button></div><div class="prog"><i id="cam-prog"></i></div></div>
     <div id="cam-tip" hidden></div>
-    <div id="hint">WASD move &middot; Shift dashes, hold to sprint &middot; Space jump &middot; Left button casts, hold for more<br>1 to 9 or the wheel changes spell &middot; Tab opens the book of spells &middot; V changes the view &middot; P pauses &middot; H hides this</div>
+    <div id="hint">WASD 移动 &middot; Shift 冲刺，按住疾奔 &middot; 空格 跳跃 &middot; 左键 施法，按住蓄力 &middot; <b>G 开启手势御剑</b><br>1–9 或滚轮 换法诀 &middot; Tab 打开法诀秘册 &middot; V 切换视角 &middot; P 暂停 &middot; H 隐藏此行</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
