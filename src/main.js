@@ -30,10 +30,11 @@ import { createHole } from './hole.js';
 import { createGather } from './gather.js';
 import { createZenith } from './zenith.js';
 import { createTwister } from './twister.js';
-import { createSpells, SPELLS, COLOSSUS } from './spells.js';
+import { createSpells, SPELLS, COLOSSUS, KEYS, CODES } from './spells.js';
 import { createSound } from './sound.js';
 import { createTime } from './time.js';
 import { spellBar } from './hud.js';
+import { createBook } from './book.js';
 import { loadWizard, rehearse } from './wizard.js';
 import { createDuel, RULES } from './duel.js';
 import { createNet } from './net.js';
@@ -266,9 +267,27 @@ fitting.push(() => time.resize(innerHeight * renderer.getPixelRatio()));
 const cutTip = document.getElementById('cut-tip');
 const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, fx, scene, wizards, heard: (what, o) => sound?.cue(what, o) }) : null;
 const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o) }) : null;
-const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom: renderer.domElement, onSelect: (i) => { spellsBar.select(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); } }) : null;
+// Which spells the staff carries, and on which keys (the bar), is the player's to choose, and is kept from one visit
+// to the next, by the names the spells go by in the code.
+const keptBar = !capture && !testing;
+let carried = null;
+try { const kept = keptBar ? JSON.parse(localStorage.getItem('small-magic.bar') ?? 'null') : null; if (Array.isArray(kept)) carried = kept.map((id) => SPELLS.findIndex((s) => s.key === id)).filter((i) => i >= 0); } catch { /* nothing kept */ }
+const onBar = (bar) => { spellsBar.set(bar); book?.set(bar); if (keptBar) try { localStorage.setItem('small-magic.bar', JSON.stringify(bar.map((i) => SPELLS[i].key))); } catch { /* nowhere to keep it */ } };
+// The book of spells (book.js): the wizard's notebook, with his list of every spell there is, his study of the one
+// pointed at, and those carried hanging from it on ribbons. Held up by Tab, or by a shoulder of a pad held on; its
+// sounds are a menu's. It is the sandbox's, as the spell bar is. While it is up the number keys and the wheel are
+// its own, not the spells' (`own`).
+let bookSounds = 'paper', book = null, wheelHeld = false;
+// (the keys spells are on, as they are said in a line; and the key one spell is on now, or its name if it is on none)
+const keysSaid = () => { const n = spells?.bar.length ?? 0; return n > 11 ? '1 to 0, - and =' : n > 10 ? '1 to 0 and -' : n > 9 ? '1 to 0' : `1 to ${n}`; };
+const keyOf = (key) => { const i = SPELLS.findIndex((s) => s.key === key), slot = spells?.bar.indexOf(i) ?? -1; return slot >= 0 ? KEYS[slot] : SPELLS[i]?.name ?? ''; };
+const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom: renderer.domElement, carried, onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); } }) : null;
+if (spells) { spellsBar.set(spells.bar); book = createBook({ box: document.getElementById('book'), spells: SPELLS, bar: spells.bar, keys: KEYS, per: Number(q.get('leaf')) || undefined, runes: world.atlas?.image, tie: (slot, i) => spells.carry(slot, i), heard: (what) => sound?.cue('menu', { what: what === 'open' ? 'move' : what, set: bookSounds }) }); }
 spellsBar.select(spells?.selected ?? 0);
+// (what the book gives back is taken up, if it is not in hand already: -1 is nothing chosen)
+const takeUp = (i) => { if (spells && i >= 0 && i !== spells.selected) spells.select(i); };
 fitting.push(() => post.resize());
+fitting.push(() => book?.resize());
 lap('staff');
 
 // Sound. A film of the game is made with no clock and no sound card: then the sound is worked out alongside, frame by
@@ -356,16 +375,33 @@ function tick(dt) {
   // (a blast all but stops time for the instant it lands)
   // (and the spell of time stops it, and winds it back)
   // (and the Cleave stops it for its instant)
-  const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1) * (gather?.pace ?? 1) * (zenith?.pace ?? 1), back = time.back;
+  // (and the book of spells all but stops it for as long as it is up)
+  const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1) * (gather?.pace ?? 1) * (zenith?.pace ?? 1) * (book?.pace ?? 1), back = time.back;
   // (a singularity opens the eye wider)
   const fovNow = world.fov + hole.fov + (gather?.fov ?? 0) + (zenith?.fov ?? 0) + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
   if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
-  if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; }
+  if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; inp.book = inp.bookHit = false; }
   if (inp.view && me) third = !third;
   duel?.shape(inp);
-  if (inp.cast !== null && spells) { if (inp.cast !== padCast) { padCast = inp.cast; if (padCast) spells.press(); else spells.release(); } if (inp.spell) spells.select(spells.selected + inp.spell); }
+  // (the book of spells: while it is up the mouse moves its point of light and the view holds still, and nothing is
+  // cast under it. It does not break in on a spell that has the look to itself. What it gives back is in hand.)
+  if (book && spells) {
+    const kept = Boolean(cleave?.locked || giant?.locked || zenith?.locked), up = book.shown;
+    takeUp(book.hold(Boolean(inp.book) && !kept, Boolean(inp.bookHit) && !kept, spells.selected, dt));
+    // (its wheel of keys: held up by the right button or a trigger; and where it asks which key, on a pad, the
+    // bottom one of the four is yes to the key the stick points at, and the right one never mind)
+    if (!book.shown) wheelHeld = false;
+    takeUp(book.wheel(wheelHeld || Boolean(inp.wheel)));
+    if (book.asking) { if (inp.ok) takeUp(book.choose()); else if (inp.back) book.refuse(); }
+    // (The frame it is put away in is the book's still: nothing is jumped, dashed or cast by what put it away. And
+    // a button of a pad still down then is nothing until it has been let go.)
+    if (up && !book.shown) { inp.jump = false; inp.dash = false; if (inp.cast !== null) inp.cast = false; if (inp.wheel || inp.ok || inp.back) input.hush = true; }
+    if (book.steer(inp.mouse?.x ?? 0, inp.mouse?.y ?? 0, inp.aim, dt)) { inp.look.x = 0; inp.look.y = 0; inp.jump = false; inp.dash = false; inp.strafe = false; inp.spell = 0; if (inp.cast !== null) inp.cast = false; spells.release(); if (inp.leaf) book.turn(inp.leaf); }
+    book.update(dt);
+  }
+  if (inp.cast !== null && spells) { if (inp.cast !== padCast) { padCast = inp.cast; if (padCast) spells.press(); else spells.release(); } if (inp.spell) spells.step(inp.spell); }
   if (inp.any) sound?.wake();
   if (inp.reset && !deaf) resetMeadow();
   if (resetTip && !resetTip.hidden) resetTip.style.setProperty('--g', inp.resetHold ?? 0);
@@ -380,8 +416,9 @@ function tick(dt) {
   if (zenith?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
-  walker.update(dt * (cleave?.pace ?? 1), inp);
-  if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1), inp);
+  // (and so is the book's)
+  walker.update(dt * (cleave?.pace ?? 1) * (book?.pace ?? 1), inp);
+  if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1) * (book?.pace ?? 1), inp);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks
   // along the way he faces and a little to the left of it, so that he stands large in the right of the view with
   // his rival beyond him, and the menu has the left.)
@@ -469,7 +506,7 @@ function tick(dt) {
 // (the measuring tools were written for a figure seen from behind: these are the same handles on one seen from within)
 const head = new THREE.Vector3();
 const lab = window.lab = {
-  grade, regrade, giant, gather, zenith, hymn, anthem, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
+  grade, regrade, giant, gather, zenith, hymn, anthem, book, THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, time, wizard: other, me, drill, duel, net, set third(v) { third = Boolean(v); }, get third() { return third; }, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },
   doll: { man: { bones: { Head: { getWorldPosition: (v) => v.copy(walker.feet).setY(walker.feet.y + 1.66) } } } },
@@ -519,6 +556,10 @@ function warmMagic() {
   world.warm?.(true);
 }
 timings.warm = [];
+// (and the book of spells, under the cover: laid out and drawn now, not when it is first held up. It is left there
+// until they begin: these few frames are too busy for the page to finish painting it, and whoever is reading the
+// cover is giving it all the time it wants)
+book?.warm(true);
 for (let i = 0; i < (capture ? 3 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
@@ -527,6 +568,7 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
   timings.warm.push(Math.round(performance.now() - t));
 }
 world.warm?.(false);
+if (capture || testing) book?.warm(false);
 lap('first frames');
 findGrade();
 lap('its measure');
@@ -560,7 +602,7 @@ if (!capture) {
   const keysTold = hint.innerHTML;
   const padTold = () => (duel
     ? `${G('ls')} moves${dot}${G('rs')} aims${dot}${G('south')} jumps, again in the air${dot}${G('r2')} dashes, upward with ${G('south')}<br>${G('r1')} tapped is lightning, held is fire${dot}${G('l2')} wards${dot}${G('west')} raises a wall${dot}${G('north')} sets an explosion${dot}hold ${G('l1')} for frost<br>${G('r3')} changes the view${dot}${G('start')} pauses`
-    : `${G('ls')} moves${dot}${G('rs')} looks${dot}${G('r2')} casts, hold for more${dot}${G('l1')} ${G('r1')} change spell<br>${G('south')} jumps${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint${dot}${G('r3')} changes the view${dot}${G('start')} pauses`);
+    : `${G('ls')} moves${dot}${G('rs')} looks${dot}${G('r2')} casts, hold for more${dot}${G('l1')} ${G('r1')} change spell, held for the book of spells<br>${G('south')} jumps${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint${dot}${G('r3')} changes the view${dot}${G('start')} pauses`);
   let shownAs = '';
   const showDevice = () => {
     const as = device === 'pad' ? kind() : 'keys';
@@ -570,6 +612,9 @@ if (!capture) {
     if (resetTip) { resetTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">R</span>' : G('north'); resetTip.querySelector('.w').textContent = as === 'keys' ? 'Reset' : 'Hold to reset'; }
     resume.textContent = as === 'keys' ? 'Click to carry on' : 'Press Start to carry on';
     if (cutTip) cutTip.innerHTML = as === 'keys' ? 'Drag to cut' : `Hold ${G('r2')}, sweep ${G('rs')}`;
+    // (how the book is chosen from; and how its page is turned, where it has more than the one)
+    { const many = (book?.leaves ?? 1) > 1, keys = as === 'keys', tie = `${dot}hold ${keys ? 'the right button' : `${G('l2')} or ${G('r2')}`} on a spell to tie it to a key`, page = many ? `${dot}${keys ? 'the wheel' : G('dpad')} turns the page` : '';
+      book?.told(keys ? 'keys' : 'pad', `${keys ? 'Let go' : `Point with the ${G('rs')}, let go`} to take it up${tie}${page}`, `Click to take it up${tie}${page}`, keys ? `Flick to a key, and let go${dot}or press that key` : `Push the ${G('rs')} toward a key, and let go of the trigger`, keys ? `Click a key on the wheel, or press it${dot}click away to leave it` : `Push the ${G('rs')} toward a key and press ${G('south')}${dot}${G('east')} leaves it`); }
     if (duel) duel.device = as;
     menu?.foot(as === 'keys' ? `Arrows move${dot}Enter chooses${dot}Esc goes back` : `${G('dpad')} moves${dot}${G('south')} chooses${dot}${G('east')} goes back`);
     if (menu?.shown) menu.draw();
@@ -605,6 +650,7 @@ if (!capture) {
     if (begun) return;
     if (titled) { fromTitle(); duel.again(rulesKey); duel.forget(); }
     input.hush = true;
+    book?.warm(false);
     begun = true; byPad = pad;
     title.classList.add('gone'); setTimeout(() => { if (begun) title.hidden = true; }, 1400);
     if (!pad && !testing) dom.requestPointerLock?.()?.catch?.(() => {});
@@ -648,6 +694,7 @@ if (!capture) {
     if (music) { music.quiet = !SET.sound; music.off = !SET.music; music.piece = SET.piece; music.master = loud; }
     if (hymn) { hymn.off = !SET.music; hymn.master = loud; }
     if (anthem) { anthem.off = !SET.music; anthem.master = loud; }
+    bookSounds = SET.menu;
     third = Boolean(SET.behind) && Boolean(me) && !q.has('first');
     input.sensitivity = look0 * (LOOK[SET.look] ?? 1) * SET.mouse; input.padLook = LOOK[SET.look] ?? 1;
     try { localStorage.setItem('small-magic.settings', JSON.stringify(SET)); } catch { /* nowhere to keep it */ }
@@ -686,9 +733,9 @@ if (!capture) {
       title: 'Controls',
       text: `<div class="keys">${(device === 'pad' ? (duel
         ? [[G('ls'), 'Move'], [G('rs'), 'Aim'], [G('south'), 'Jump, and again in the air'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, 'Lightning'], [`${G('r1')} held`, 'Fire, larger the longer'], [G('l2'), 'Ward'], [G('west'), 'Wall of stone'], [G('north'), 'Explosion'], [`${G('l1')} held`, 'Frost'], [G('r3'), 'Change the view'], [G('start'), 'Pause']]
-        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint'], [G('south'), 'Jump'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : [])] : []), [`${G('north')}, held`, 'Reset the meadow'], [G('r3'), 'Change the view'], [G('start'), 'Pause']])
+        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint'], [G('south'), 'Jump'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [`${G('l1')} or ${G('r1')}, held`, `The book of spells: point with ${G('rs')}, let go to take one up; ${G('dpad')} turns the page`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : [])] : []), [`${G('north')}, held`, 'Reset the meadow'], [G('r3'), 'Change the view'], [G('start'), 'Pause']])
         : duel ? [['W A S D', 'Move'], ['Space', 'Jump, and again in the air'], ['Shift', 'Dash; upward with Space'], ['Left button, tapped', 'Lightning'], ['Left button, held', 'Fire, larger the longer'], ['Right button', 'Ward'], ['F', 'Wall of stone'], ['Q or the wheel', 'Explosion'], ['E, held', 'Frost'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off']]
-        : [['W A S D', 'Move'], ['Shift', 'Dash; upward with Space. Held on, sprint'], ['Space', 'Jump'], ['Left button', 'Cast; hold for more'], [zenith ? '1 to 0 and -, or the wheel' : COLOSSUS || gather ? '1 to 0, or the wheel' : '1 to 9, or the wheel', 'Change spell'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), ['9: click, then drag', 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather ? [['0: hold, facing the sun', 'Gather: let go to drop it'], ...(zenith ? [['-: hold', 'Zenith: look where, let go to throw']] : [])] : []), ['R', 'Reset the meadow'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
+        : [['W A S D', 'Move'], ['Shift', 'Dash; upward with Space. Held on, sprint'], ['Space', 'Jump'], ['Left button', 'Cast; hold for more'], [`${keysSaid()}, or the wheel`, 'Change spell'], ['Tab', 'The book of spells: held, point at one and let go to take it up; struck, it stays open, and a click takes one up'], ['A spell with no key, taken up', 'The wheel of keys asks which key: click one'], ['Right button held, in the book', 'The wheel of keys: on a spell, flick to a key and let go to tie it there'], [`${keysSaid()}, in the book`, 'Tie the spell pointed at to that key at once'], ['The wheel, in the book', 'Turn the page'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), [`${keyOf('cleave')}: click, then drag`, 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${keyOf('zenith')}: hold`, 'Zenith: look where, let go to throw']] : [])] : []), ['R', 'Reset the meadow'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
       lines: [BACK],
     }),
     settings: () => ({
@@ -724,7 +771,8 @@ if (!capture) {
   let warming = false, seekT = 0;
   const seek = document.getElementById('seek');
   const seekSay = (text, ms = 0) => { if (!seek) return; clearTimeout(seekT); seek.hidden = !text; seek.textContent = text ?? ''; seek.classList.toggle('here', ms > 0); if (ms) seekT = setTimeout(() => { seek.hidden = true; }, ms); };
-  const page = (to) => { document.body.classList.toggle('blurred', to !== 'main' && !net?.playing); document.body.classList.toggle('menued', begun); if (begun) { deaf = true; if (duel) duel.deaf = true; spells?.release(); } menu.show(to); told(); };
+  // (a menu over a game puts the book of spells away, with nothing taken)
+  const page = (to) => { document.body.classList.toggle('blurred', to !== 'main' && !net?.playing); document.body.classList.toggle('menued', begun); if (begun) { deaf = true; if (duel) duel.deaf = true; spells?.release(); takeUp(book?.drop() ?? -1); } menu.show(to); told(); };
   // (the menu taken off a game that goes on: the keys are the wizard's again, and nothing typed meanwhile is cast)
   const shut = () => { menu.hide(); document.body.classList.remove('blurred', 'menued'); deaf = false; input.hush = true; if (duel) { duel.deaf = false; duel.forget(); } told(); };
   // Out of a game, back to the title. (The sandbox is a different loading of the page: it is left by loading the other.)
@@ -834,9 +882,17 @@ if (!capture) {
     if (e.code === 'KeyP' && !e.repeat) { if (net?.playing) { document.exitPointerLock?.(); if (menu) page('pause'); } else setPaused(!paused); }
     if (e.code === 'KeyV' && me) third = !third;
     if (e.code === 'KeyR' && !e.repeat && spells && begun && !paused) resetMeadow();
+    // (the book of spells up: a number key ties the spell pointed at to that key, or the one its wheel of keys is round)
+    if (book?.shown && !e.repeat) { const n = CODES.indexOf(e.code); if (n >= 0) takeUp(book.key(n)); }
     // (which rules: against the game's own rival, anyone's keys; against a player, the room's maker's)
     if (dev && duel && KEYS[e.code] && !e.repeat && (!net.playing || net.state.maker)) pickRules(KEYS[e.code]);
   });
+  // (the book of spells up: a click takes what is pointed at, or brings up the wheel of keys to ask which key if it
+  // has none, and on that wheel chooses the key; the right button held on a spell holds that wheel up, is never mind
+  // to one that is asking, and off any spell puts the book away; none of them is a cast)
+  addEventListener('mousedown', (e) => { if (book?.shown && begun && !paused && !menu?.shown && e.button !== 1) { if (e.button !== 2) takeUp(book.take()); else if (book.asking) book.refuse(); else if (book.pointed >= 0 || book.wheeled) wheelHeld = true; else takeUp(book.drop()); spells.release(); } });
+  addEventListener('mouseup', (e) => { if (e.button === 2) wheelHeld = false; else if (e.button === 0 && book?.shown && begun) takeUp(book.lift()); });
+  addEventListener('blur', () => { wheelHeld = false; });
   addEventListener('mousedown', () => { useDevice('keys'); if (!begun) { if (!titleOn) start(false); } else if (paused) { if (!menu) { dom.requestPointerLock?.()?.catch?.(() => {}); setPaused(false); } } else if (!locked && !menu?.shown && !testing) dom.requestPointerLock?.()?.catch?.(() => {}); });
   // A pad, looked at every frame, even while the game is stopped: any of its buttons says it is what is in hand; in a
   // menu its d-pad or left stick moves, its bottom button chooses and its right one goes back; and Start stops the
@@ -903,4 +959,4 @@ lab.ready = true;
 // for the measuring tools
 window.__block = { ready: true, timings, set() {} };
 // (the measuring tools go straight in)
-lab.begin = () => { if (!begun) { leaveTitle?.(); begun = true; title?.remove(); run(); } };
+lab.begin = () => { if (!begun) { leaveTitle?.(); book?.warm(false); begun = true; title?.remove(); run(); } };

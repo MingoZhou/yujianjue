@@ -49,7 +49,11 @@ The sandbox:
 | --- | --- | --- |
 | Move, look | WASD, mouse | left stick, right stick |
 | Cast (hold for more) | left button | right trigger |
-| Change spell | 1 to 0 and -, or the wheel | shoulders |
+| Change spell, among those on the keys | 1 to 0 and -, or the wheel | shoulders |
+| The book of spells: every spell, and what each does | Tab. Held: point at one with the mouse and let go to take it up. Struck: it stays open; click takes one up, Tab or the right button shuts it | hold a shoulder, point with the right stick, let go |
+| Take up a spell that has no key yet | the wheel of keys comes up round it and asks which key: click a key on the wheel, or press it. A click away, the right button or Tab leaves it | the same wheel: push the right stick toward a key and press the bottom button; the right button leaves it |
+| Turn a page of the book | the wheel, or a click at the foot of its list | d-pad left and right |
+| Move a spell to another key, the book left open | hold the right button on it: the wheel of keys comes up round it, with what is on each key now. Flick to a key and let go. Or point at it and press that key | hold a trigger on it, push the right stick toward a key, let go of the trigger |
 | Dash (upward with jump held) | Shift | right one of the four |
 | Sprint, jump | Shift held on, Space | press the left stick, bottom button |
 | The Cleave (spell 9) | click to stop time, then drag a line and let go; right button to put it away | right trigger, then right trigger held and the right stick; left trigger |
@@ -140,10 +144,13 @@ Node 20 or later. `dist/` is what is published: `index.html` at its top, every p
 | `src/ruin.js`, `src/physics/`, `vendor/three-avbd` | destruction: what breaks, the engine that works it out, and what rests until it is touched; where the ground is dug its solid floor is laid again as tiles (`relay`), and sods and clods are thrown out as pieces (`heave`) |
 | `src/sound.js` | all sound: spells, fire, footsteps, the place, and how it answers what is done to it |
 | `src/staff.js`, `src/sigil.js`, `src/page.js`, `src/hud.js` | the staff, the rune circles, the finishing pass over the picture, and the spell bar |
+| `src/book.js`, `src/notes.js`, `public/book/` | the book of spells: the notebook of the wizard who made them. On its left page his list of every spell there is, twenty to a page; on its right his study of the one pointed at (what it does, how it is cast, its own circle in ink, his drawing, and his margins); under it those the staff carries, on ribbons; in the list a carried spell has its key on its bead. The staff carries as many as there are keys (1 to 0, - and =), and each can be moved to another key. A spell is tied to a key by the wheel of keys, a paper wheel that comes up round it with the keys about it: to ask which key, when a spell that has none is taken up, or held up by the right button to move one. What it says plainly of a spell is written with the spell, in `SPELLS` (`src/spells.js`: `says`, `cast`), and so is which ten are carried (`bar`); what he scrawled is in `notes.js`; the book, his drawings (`study-<key>.webp`) and doodles are pictures, and his hand is a face (`DrSugiyama-Regular.ttf`). A spell with no drawing or notes yet has a clean page |
 
 Address flags, for looking at one thing: `?sandbox`, `?bot=0..1` (the rival's skill), `?asleep` (he stands still),
 `?rules=<name>` (`SETS` in `src/duel.js`), `?first` (first person), `?bare` (no recordings), `?nosound`, `?noruin` (nothing to break),
-`?shot` (nothing drawn over the picture), `?capture` (no clock: `window.lab.step(dt, n)` advances it).
+`?shot` (nothing drawn over the picture), `?capture` (no clock: `window.lab.step(dt, n)` advances it),
+`?keys=8` (the staff has so many keys and no more) and `?leaf=4` (so many spells to a page of the book of spells): the
+book as it is when there are more spells than keys, and more than a page of them, which there are not yet; not for players.
 
 ## Tools
 
@@ -155,6 +162,7 @@ All run the built page in a headless, muted browser that never takes the mouse (
 | `tools/hear.mjs` | writes down what would be heard, with no sound card: a WAV, a picture of it, loudness by the second |
 | `tools/gaps.mjs` | plays in real time and reports any frame slower than 30 ms, and any error |
 | `tools/screens.mjs` | a still of each screen: loading, title, playing, paused |
+| `tools/book-check.mjs` | the book of spells, with fewer keys than spells and four spells to a page (`?keys=8&leaf=4`), by the keys and mouse and by a pretend controller: that it comes up, points, turns its pages, takes a spell up, asks which key for one that has none, ties keys by the wheel of keys and by number, and casts nothing; that every spell of the game's own has his drawing and notes; `--stills` for a still of each state |
 | `tools/scene.mjs` | plays a list of casts and writes down every change of state (what fell, what broke): for checking a sequence, above all time wound back and let go. Needs `npm run serve` |
 | `tools/firebench.mjs` | keeps one patch alight and takes stills from 45 m to inside it: where fire is judged. Needs `npm run serve` |
 | `tools/sounds.mjs` | the recordings: `fetch`, `check`, `cut`, `list` |

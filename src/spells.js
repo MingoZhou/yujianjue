@@ -20,35 +20,56 @@ import * as THREE from 'three';
 
 /** The Colossus is not finished: he is in the game only when the address says ?colossus. */
 export const COLOSSUS = new URLSearchParams(location.search).has('colossus');
+// The bank: every spell there is. The staff carries as many of them as there are keys, one to a key (the bar); when
+// there are more spells than keys, which are carried is the player's to choose, in the book of spells (book.js), and
+// so is which key each is on.
+// What the book says of each: `says`, what it does; `cast`, how (one line, or one for the keys and one for a pad
+// where they differ). `art`: the number of its painted medallion in public/ui, where that is not its place in this
+// list. What the wizard wrote in its margins is in notes.js, and his drawing of it is public/book/study-<key>.webp.
 export const SPELLS = [
-  { key: 'fire', name: 'Fire', colour: '#ff7a1c', pour: false, sides: 3 },
-  { key: 'frost', name: 'Frost', colour: '#9fe6ff', pour: true, sides: 6 },
-  { key: 'wind', name: 'Wind', colour: '#dffff0', pour: false, sides: 4 },
-  { key: 'growth', name: 'Growth', colour: '#7dff5a', pour: true, sides: 5 },
-  { key: 'explosion', name: 'Explosion', colour: '#ff4a1c', pour: false, sides: 8 },
-  { key: 'singularity', name: 'Singularity', colour: '#a06bff', pour: false, sides: 7 },
-  { key: 'tornado', name: 'Tornado', colour: '#8fe0e4', pour: false, sides: 9 },
-  { key: 'time', name: 'Time', colour: '#ffd98a', pour: false, sides: 12 },
-  { key: 'cleave', name: 'Cleave', colour: '#fff1c9', pour: false, sides: 2 },
-  { key: 'gather', name: 'Gather', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true },
-  { key: 'zenith', name: 'Zenith', colour: '#ffb42a', pour: false, sides: 6, sandbox: true },
-  { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true },
+  { key: 'fire', name: 'Fire', colour: '#ff7a1c', pour: false, sides: 3, says: 'A bolt that bursts where it lands, and sets light to what will burn.', cast: 'Hold for a ball of it, let go to throw' },
+  { key: 'frost', name: 'Frost', colour: '#9fe6ff', pour: true, sides: 6, says: 'Cold that whitens the grass, puts out fire, and freezes water hard enough to walk on.', cast: 'Hold to pour it' },
+  { key: 'wind', name: 'Wind', colour: '#dffff0', pour: false, sides: 4, says: 'A gust that lays the grass flat, strips the leaves, and drives fire on.', cast: 'Hold for a wider one, let go to throw' },
+  { key: 'growth', name: 'Growth', colour: '#7dff5a', pour: true, sides: 5, says: 'What was burnt or frozen comes back, and more: long grass, and flowers where there were none.', cast: 'Hold to pour it' },
+  { key: 'explosion', name: 'Explosion', colour: '#ff4a1c', pour: false, sides: 8, says: 'Circles gather in the sky over a place, and then nothing is left standing there.', cast: 'Hold until it goes; let go sooner and it comes to nothing' },
+  { key: 'singularity', name: 'Singularity', colour: '#a06bff', pour: false, sides: 7, says: 'A black hole, held open over a place. It takes in whatever is near, and throws it all out as it shuts.', cast: 'Hold it open, let go to shut it' },
+  { key: 'tornado', name: 'Tornado', colour: '#8fe0e4', pour: false, sides: 9, says: 'A whirlwind called down over a place, and led about by where the staff points.', cast: 'Hold to lead it, let go to leave it' },
+  { key: 'time', name: 'Time', colour: '#ffd98a', pour: false, sides: 12, says: 'Everything stops where it is, and you walk on. Wound back, what was broken mends.', cast: 'Press to stop it, hold to wind it back, press again to let it go' },
+  { key: 'cleave', name: 'Cleave', colour: '#fff1c9', pour: false, sides: 2, says: 'A line drawn across the view. Everything it crosses comes apart along it, the hill too.', cast: { keys: 'Click to stop time, drag the line, let go to cut', pad: 'Press to stop time, hold and sweep the line, let go to cut' } },
+  { key: 'gather', name: 'Gather', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: 'A dark bead goes up before the sun, and the meadow goes up to it: stones, trees, the land. Then it falls.', cast: 'Hold, facing the sun; let go to drop it' },
+  { key: 'zenith', name: 'Zenith', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: 'A sun made over the staff. It carries you up into the sky under it, and is thrown at where you look.', cast: 'Hold, and it lifts you; look where it should go; let go to throw it' },
+  { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: 'A giant written in light stands up behind you, and brings his staff down the way you face.', cast: 'Hold to raise him, let go for the blow' },
 ].filter((s) => s.key !== 'colossus' || COLOSSUS);
+/** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
+export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+/**
+ * How many the staff carries: one to a key. (`?keys=8` in the address leaves it so many keys and no more: the book of
+ * spells as it is when there are more spells than keys, which there are not yet. Not for players.)
+ */
+export const CARRIED = ((n) => (n >= 1 && n < KEYS.length ? Math.floor(n) : KEYS.length))(Number(new URLSearchParams(location.search).get('keys')));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom, onSelect }) {
+export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, camera, walker, dom, onSelect, carried, onBar, own = () => true }) {
   const U = air.uniforms, rnd = fx.rnd, cols = SPELLS.map((s) => new THREE.Color(s.colour));
   const dir = V(0, 0, -1), tip = V(0, 0, 0), tmp = V(0, 0, 0), flat = V(0, 0, 0);
   const bolts = [], gusts = [], flash = { x: 0, y: -999, z: 0, power: 0, r: 1, c: [1, 1, 1] }, shock = { x: 0, z: 0, r: 1, power: 0 };
   let aimed = null, origin = null;
   let selected = 0, down = false, hold = 0, sealPower = 0, cooldown = 0, kick = 0, beamPower = 0, beamKind = 'frost', channel = false, tether = false, leash = false, moon = false, noon = false;
   const beamTo = V(0, 0, -1);
-  const select = (i) => { if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } if (moon) { moon = false; gather.release(); } if (noon) { noon = false; zenith.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; onSelect?.(selected); };
+  // The bar: the spells the staff carries, one to a key, out of all there are (`carried`: which, as they were left;
+  // without it, the first of them, as many as there are keys). A spell taken up that is not on it takes the place
+  // of the one that was in hand.
+  const bar = [...new Set((carried ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < SPELLS.length))].slice(0, CARRIED);
+  for (let i = 0; bar.length < Math.min(CARRIED, SPELLS.length); i++) if (!bar.includes(i)) bar.push(i);
+  const select = (i) => { const was = selected; if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } if (moon) { moon = false; gather.release(); } if (noon) { noon = false; zenith.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; if (!bar.includes(selected)) { bar[Math.max(0, bar.indexOf(was))] = selected; onBar?.(bar); } onSelect?.(selected); };
+  /** To the next spell carried, or the one before. */
+  const step = (by) => select(bar[(bar.indexOf(selected) + Math.sign(by) + bar.length) % bar.length]);
   if (dom) {
     dom.addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === dom) down = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) down = false; });
-    addEventListener('keydown', (e) => { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(e.code); if (n >= 0 && n < SPELLS.length) select(n); });
-    dom.addEventListener('wheel', (e) => select(selected + Math.sign(e.deltaY)));
+    // (a key calls the spell on it, and the wheel goes round those carried; not while the book of spells has them: `own`)
+    addEventListener('keydown', (e) => { const n = CODES.indexOf(e.code); if (n >= 0 && n < bar.length && own()) select(bar[n]); });
+    dom.addEventListener('wheel', (e) => { if (own()) step(Math.sign(e.deltaY)); });
   }
   let lit = false;
   // What is being cast, for whoever makes the sound of it: which spell; whether one is being gathered to throw and how far;
@@ -108,7 +129,18 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
   }
 
   const api = {
-    get selected() { return selected; }, select,
+    get selected() { return selected; }, select, step,
+    /** The spells carried, by key. */
+    get bar() { return bar; },
+    /** Puts a spell on a key. One already carried changes places with what was there. If what was in hand is carried no longer, the new one is in hand. */
+    carry(slot, i) {
+      if (!(slot >= 0 && slot < bar.length && i >= 0 && i < SPELLS.length) || bar[slot] === i) return;
+      const from = bar.indexOf(i);
+      if (from >= 0) bar[from] = bar[slot];
+      bar[slot] = i;
+      onBar?.(bar);
+      if (!bar.includes(selected)) select(i);
+    },
     get cast() { return cast; }, set hear(fn) { heard = fn; },
     press() { down = true; }, release() { down = false; },
     /** Spells go this way and not the way the eye looks (a hand held up to a camera: hands.js); nothing gives the eye its say back. */
@@ -424,6 +456,6 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
       kick = Math.max(0, kick - dt * 5);
     },
   };
-  select(0);
+  select(bar[0]);
   return api;
 }
