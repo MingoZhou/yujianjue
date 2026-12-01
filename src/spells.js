@@ -41,10 +41,12 @@ export const SPELLS = [
   { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: 'A giant written in light stands up behind you, and brings his staff down the way you face.', cast: 'Hold to raise him, let go for the blow' },
 ].filter((s) => s.key !== 'colossus' || COLOSSUS);
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
-export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
+/** The spells the staff carries as made, in the order of their keys: from the least of them to the greatest. (Wind and Growth are in the book.) */
+export const AS_MADE = ['fire', 'frost', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith'];
 /**
- * How many the staff carries: one to a key. (`?keys=8` in the address leaves it so many keys and no more: the book of
- * spells as it is when there are more spells than keys, which there are not yet. Not for players.)
+ * How many the staff carries: one to a key, which is fewer than there are spells. (`?keys=8` in the address leaves it
+ * so many keys and no more, for looking into the book of spells. Not for players.)
  */
 export const CARRIED = ((n) => (n >= 1 && n < KEYS.length ? Math.floor(n) : KEYS.length))(Number(new URLSearchParams(location.search).get('keys')));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -57,9 +59,9 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
   let selected = 0, down = false, hold = 0, sealPower = 0, cooldown = 0, kick = 0, beamPower = 0, beamKind = 'frost', channel = false, tether = false, leash = false, moon = false, noon = false;
   const beamTo = V(0, 0, -1);
   // The bar: the spells the staff carries, one to a key, out of all there are (`carried`: which, as they were left;
-  // without it, the first of them, as many as there are keys). A spell taken up that is not on it takes the place
+  // without it, those it carries as made, `AS_MADE`). A spell taken up that is not on it takes the place
   // of the one that was in hand.
-  const bar = [...new Set((carried ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < SPELLS.length))].slice(0, CARRIED);
+  const bar = [...new Set((carried ?? AS_MADE.map((k) => SPELLS.findIndex((s) => s.key === k))).filter((i) => Number.isInteger(i) && i >= 0 && i < SPELLS.length))].slice(0, CARRIED);
   for (let i = 0; bar.length < Math.min(CARRIED, SPELLS.length); i++) if (!bar.includes(i)) bar.push(i);
   const select = (i) => { const was = selected; if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } if (moon) { moon = false; gather.release(); } if (noon) { noon = false; zenith.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; if (!bar.includes(selected)) { bar[Math.max(0, bar.indexOf(was))] = selected; onBar?.(bar); } onSelect?.(selected); };
   /** To the next spell carried, or the one before. */

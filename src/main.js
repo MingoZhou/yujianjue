@@ -320,6 +320,10 @@ const blastAt = new THREE.Vector3(), behind = new THREE.Vector3(), anchor = new 
 const state0 = world.state.data.slice(), woods0 = world.trees.map((t) => (t ? [t.burnt ?? 0, t.frost ?? 0] : null));
 const resetTip = document.getElementById('reset-tip');
 if (resetTip) resetTip.hidden = Boolean(duel) || !spells || capture;
+// (and under it, what holds the book of spells open; where there is neither, the frame rate stands in their place)
+const bookTip = document.getElementById('book-tip');
+if (bookTip) bookTip.hidden = Boolean(duel) || !spells || capture;
+if (fps.el && (duel || !spells)) fps.el.style.top = '3.6vh';
 const wideQ = new THREE.Quaternion(), wideM = new THREE.Matrix4();
 function resetMeadow() {
   if (!spells || duel) return;
@@ -389,16 +393,17 @@ function tick(dt) {
   // cast under it. It does not break in on a spell that has the look to itself. What it gives back is in hand.)
   if (book && spells) {
     const kept = Boolean(cleave?.locked || giant?.locked || zenith?.locked), up = book.shown;
-    takeUp(book.hold(Boolean(inp.book) && !kept, Boolean(inp.bookHit) && !kept, spells.selected, dt));
-    // (its wheel of keys: held up by the right button or a trigger; and where it asks which key, on a pad, the
-    // bottom one of the four is yes to the key the stick points at, and the right one never mind)
+    takeUp(book.hold(false, Boolean(inp.bookHit) && !kept, spells.selected, dt));
+    // (its wheel of keys: held up by the right button of the mouse)
     if (!book.shown) wheelHeld = false;
-    takeUp(book.wheel(wheelHeld || Boolean(inp.wheel)));
-    if (book.asking) { if (inp.ok) takeUp(book.choose()); else if (inp.back) book.refuse(); }
+    takeUp(book.wheel(wheelHeld));
+    // (and a pad: steps through it, takes up, asks which key, shuts it; the shoulders turn its leaves. Not in the
+    // frame it was opened in: what opened it is not also a step in it)
+    if (up && book.shown) takeUp(book.pad({ nav: inp.nav, ok: inp.ok, back: inp.back, alt: inp.alt, leaf: inp.cast !== null ? inp.spell : 0 }));
     // (The frame it is put away in is the book's still: nothing is jumped, dashed or cast by what put it away. And
     // a button of a pad still down then is nothing until it has been let go.)
-    if (up && !book.shown) { inp.jump = false; inp.dash = false; if (inp.cast !== null) inp.cast = false; if (inp.wheel || inp.ok || inp.back) input.hush = true; }
-    if (book.steer(inp.mouse?.x ?? 0, inp.mouse?.y ?? 0, inp.aim, dt)) { inp.look.x = 0; inp.look.y = 0; inp.jump = false; inp.dash = false; inp.strafe = false; inp.spell = 0; if (inp.cast !== null) inp.cast = false; spells.release(); if (inp.leaf) book.turn(inp.leaf); }
+    if (up && !book.shown) { inp.jump = false; inp.dash = false; if (inp.cast !== null) inp.cast = false; if (inp.ok || inp.back || inp.alt) input.hush = true; }
+    if (book.steer(inp.mouse?.x ?? 0, inp.mouse?.y ?? 0, null, dt)) { inp.look.x = 0; inp.look.y = 0; inp.jump = false; inp.dash = false; inp.strafe = false; inp.spell = 0; inp.zoom = 0; if (inp.cast !== null) { inp.cast = false; inp.move.x = 0; inp.move.y = 0; } spells.release(); }
     book.update(dt);
   }
   if (inp.cast !== null && spells) { if (inp.cast !== padCast) { padCast = inp.cast; if (padCast) spells.press(); else spells.release(); } if (inp.spell) spells.step(inp.spell); }
@@ -602,19 +607,23 @@ if (!capture) {
   const keysTold = hint.innerHTML;
   const padTold = () => (duel
     ? `${G('ls')} moves${dot}${G('rs')} aims${dot}${G('south')} jumps, again in the air${dot}${G('r2')} dashes, upward with ${G('south')}<br>${G('r1')} tapped is lightning, held is fire${dot}${G('l2')} wards${dot}${G('west')} raises a wall${dot}${G('north')} sets an explosion${dot}hold ${G('l1')} for frost<br>${G('r3')} changes the view${dot}${G('start')} pauses`
-    : `${G('ls')} moves${dot}${G('rs')} looks${dot}${G('r2')} casts, hold for more${dot}${G('l1')} ${G('r1')} change spell, held for the book of spells<br>${G('south')} jumps${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint${dot}${G('r3')} changes the view${dot}${G('start')} pauses`);
+    : `${G('ls')} moves${dot}${G('rs')} looks${dot}${G('r2')} casts, hold for more${dot}${G('l1')} ${G('r1')} change spell${dot}${G('book')} opens the book of spells<br>${G('south')} jumps${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint${dot}${G('r3')} changes the view${dot}${G('start')} pauses`);
   let shownAs = '';
   const showDevice = () => {
     const as = device === 'pad' ? kind() : 'keys';
     if (as === shownAs) return;
     shownAs = as;
     hint.innerHTML = as === 'keys' ? keysTold : padTold();
+    if (bookTip) { bookTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">Tab</span>' : G('book'); bookTip.querySelector('.w').textContent = 'Spellbook'; }
     if (resetTip) { resetTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">R</span>' : G('north'); resetTip.querySelector('.w').textContent = as === 'keys' ? 'Reset' : 'Hold to reset'; }
     resume.textContent = as === 'keys' ? 'Click to carry on' : 'Press Start to carry on';
     if (cutTip) cutTip.innerHTML = as === 'keys' ? 'Drag to cut' : `Hold ${G('r2')}, sweep ${G('rs')}`;
     // (how the book is chosen from; and how its page is turned, where it has more than the one)
-    { const many = (book?.leaves ?? 1) > 1, keys = as === 'keys', tie = `${dot}hold ${keys ? 'the right button' : `${G('l2')} or ${G('r2')}`} on a spell to tie it to a key`, page = many ? `${dot}${keys ? 'the wheel' : G('dpad')} turns the page` : '';
-      book?.told(keys ? 'keys' : 'pad', `${keys ? 'Let go' : `Point with the ${G('rs')}, let go`} to take it up${tie}${page}`, `Click to take it up${tie}${page}`, keys ? `Flick to a key, and let go${dot}or press that key` : `Push the ${G('rs')} toward a key, and let go of the trigger`, keys ? `Click a key on the wheel, or press it${dot}click away to leave it` : `Push the ${G('rs')} toward a key and press ${G('south')}${dot}${G('east')} leaves it`); }
+    { const many = (book?.leaves ?? 1) > 1, keys = as === 'keys';
+      // (by the mouse: a click takes it up, the right button held is the wheel of keys. By a pad: stepped through, and the four on the right)
+      const stay = keys ? `Click to take it up${dot}hold the right button on a spell to tie it to a key${many ? `${dot}the wheel turns the page` : ''}${dot}Tab shuts it`
+        : `${G('south')} takes it up${dot}${G('west')} puts it on a key${dot}${G('east')} shuts the book${many ? `${dot}${G('l1')} ${G('r1')} turn the page` : ''}`;
+      book?.told(keys ? 'keys' : 'pad', stay, stay, `Flick to a key, and let go${dot}or press that key`, keys ? `Click a key on the wheel, or press it${dot}click away to leave it` : `${G('south')} is yes${dot}${G('east')} leaves it`, `Left and right for the key${dot}${G('south')} yes${dot}${G('east')} never mind`); }
     if (duel) duel.device = as;
     menu?.foot(as === 'keys' ? `Arrows move${dot}Enter chooses${dot}Esc goes back` : `${G('dpad')} moves${dot}${G('south')} chooses${dot}${G('east')} goes back`);
     if (menu?.shown) menu.draw();
@@ -733,9 +742,9 @@ if (!capture) {
       title: 'Controls',
       text: `<div class="keys">${(device === 'pad' ? (duel
         ? [[G('ls'), 'Move'], [G('rs'), 'Aim'], [G('south'), 'Jump, and again in the air'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, 'Lightning'], [`${G('r1')} held`, 'Fire, larger the longer'], [G('l2'), 'Ward'], [G('west'), 'Wall of stone'], [G('north'), 'Explosion'], [`${G('l1')} held`, 'Frost'], [G('r3'), 'Change the view'], [G('start'), 'Pause']]
-        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint'], [G('south'), 'Jump'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [`${G('l1')} or ${G('r1')}, held`, `The book of spells: point with ${G('rs')}, let go to take one up; ${G('dpad')} turns the page`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : [])] : []), [`${G('north')}, held`, 'Reset the meadow'], [G('r3'), 'Change the view'], [G('start'), 'Pause']])
+        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint'], [G('south'), 'Jump'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : [])] : []), [`${G('north')}, held`, 'Reset the meadow'], [G('r3'), 'Change the view'], [G('start'), 'Pause']])
         : duel ? [['W A S D', 'Move'], ['Space', 'Jump, and again in the air'], ['Shift', 'Dash; upward with Space'], ['Left button, tapped', 'Lightning'], ['Left button, held', 'Fire, larger the longer'], ['Right button', 'Ward'], ['F', 'Wall of stone'], ['Q or the wheel', 'Explosion'], ['E, held', 'Frost'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off']]
-        : [['W A S D', 'Move'], ['Shift', 'Dash; upward with Space. Held on, sprint'], ['Space', 'Jump'], ['Left button', 'Cast; hold for more'], [`${keysSaid()}, or the wheel`, 'Change spell'], ['Tab', 'The book of spells: held, point at one and let go to take it up; struck, it stays open, and a click takes one up'], ['A spell with no key, taken up', 'The wheel of keys asks which key: click one'], ['Right button held, in the book', 'The wheel of keys: on a spell, flick to a key and let go to tie it there'], [`${keysSaid()}, in the book`, 'Tie the spell pointed at to that key at once'], ['The wheel, in the book', 'Turn the page'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), [`${keyOf('cleave')}: click, then drag`, 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${keyOf('zenith')}: hold`, 'Zenith: look where, let go to throw']] : [])] : []), ['R', 'Reset the meadow'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
+        : [['W A S D', 'Move'], ['Shift', 'Dash; upward with Space. Held on, sprint'], ['Space', 'Jump'], ['Left button', 'Cast; hold for more'], [`${keysSaid()}, or the wheel`, 'Change spell'], ['Tab', 'The book of spells: a click takes a spell up; Tab again shuts it'], ['A spell with no key, taken up', 'The wheel of keys asks which key: click one'], ['Right button held, in the book', 'The wheel of keys: on a spell, flick to a key and let go to tie it there'], [`${keysSaid()}, in the book`, 'Tie the spell pointed at to that key at once'], ['The wheel, in the book', 'Turn the page'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), [`${keyOf('cleave')}: click, then drag`, 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, 'Gather: let go to drop it'], ...(zenith ? [[`${keyOf('zenith')}: hold`, 'Zenith: look where, let go to throw']] : [])] : []), ['R', 'Reset the meadow'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
       lines: [BACK],
     }),
     settings: () => ({

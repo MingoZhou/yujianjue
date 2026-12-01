@@ -40,7 +40,8 @@ try {
   // each spell: chosen by its number, held, let go, and what it did given time
   const SPELLS = [['fire', 900, 2500], ['frost', 1500, 800], ['wind', 900, 1500], ['growth', 1500, 800], ['explosion', 5200, 5000], ['singularity', 3500, 3000], ['tornado', 4500, 2500], ['time', 250, 1200]];
   for (const [i, [name, hold, after]] of SPELLS.entries()) {
-    await p.keyboard.press(`Digit${i + 1}`); await p.waitForTimeout(250);
+    // (by the key it is on, where it is carried; one that is in the book of spells only is taken up as the book takes it up)
+    { const slot = await f.evaluate((name) => { const L = window.lab, n = ['fire', 'frost', 'wind', 'growth', 'explosion', 'singularity', 'tornado', 'time', 'cleave'].indexOf(name), at = L.spells.bar ? L.spells.bar.indexOf(n) : n; if (at < 0) L.spells.select(n); return at; }, name); if (slot >= 0) await p.keyboard.press(`Digit${slot + 1}`); await p.waitForTimeout(250); }
     await p.mouse.move(cx, cy - (i < 4 ? 20 : 60));
     await p.mouse.down(); await p.waitForTimeout(Math.min(hold, 700));
     const mid = await now();
@@ -48,8 +49,8 @@ try {
     await p.mouse.up(); await p.waitForTimeout(after);
     if (name === 'time') { const t0 = (await now()).t; await p.waitForTimeout(500); const t1 = (await now()).t; check(Math.abs(t1 - t0) < 0.01, 'time: a press stops the world', `${(t1 - t0).toFixed(3)} s went by in half a second`); await p.mouse.down(); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700); const t2 = (await now()).t; await p.waitForTimeout(500); const t3 = (await now()).t; check(t3 - t2 > 0.2, 'time: and a press lets it go again', `${(t3 - t2).toFixed(2)} s went by`); }
     // (the three great spells are things of their own: each says what it is doing)
-    else if (mid.big[name]) check(mid.key === name && mid.big[name] !== 'idle', `${name}: chosen with ${i + 1}, and under way while the button is held`, mid.big[name]);
-    else check(mid.key === name && (mid.holding || mid.pour || mid.charge > 0), `${name}: chosen with ${i + 1}, and cast while the button is held`, JSON.stringify({ key: mid.key, holding: mid.holding, charge: Number(mid.charge.toFixed?.(2) ?? mid.charge) }));
+    else if (mid.big[name]) check(mid.key === name && mid.big[name] !== 'idle', `${name}: chosen, and under way while the button is held`, mid.big[name]);
+    else check(mid.key === name && (mid.holding || mid.pour || mid.charge > 0), `${name}: chosen, and cast while the button is held`, JSON.stringify({ key: mid.key, holding: mid.holding, charge: Number(mid.charge.toFixed?.(2) ?? mid.charge) }));
     if (stills) await p.screenshot({ path: `shots/sandbox-${i + 1}-${name}.jpg`, quality: 82 });
   }
   const a = await now();

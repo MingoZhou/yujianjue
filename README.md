@@ -49,16 +49,16 @@ The sandbox:
 | --- | --- | --- |
 | Move, look | WASD, mouse | left stick, right stick |
 | Cast (hold for more) | left button | right trigger |
-| Change spell, among those on the keys | 1 to 0 and -, or the wheel | shoulders |
-| The book of spells: every spell, and what each does | Tab. Held: point at one with the mouse and let go to take it up. Struck: it stays open; click takes one up, Tab or the right button shuts it | hold a shoulder, point with the right stick, let go |
-| Take up a spell that has no key yet | the wheel of keys comes up round it and asks which key: click a key on the wheel, or press it. A click away, the right button or Tab leaves it | the same wheel: push the right stick toward a key and press the bottom button; the right button leaves it |
+| Change spell, among the nine on the keys | 1 to 9, or the wheel | shoulders |
+| The book of spells: every spell, and what each does | Tab opens it and it stays open. A click takes a spell up; Tab again, or a click off every spell, shuts it | the touchpad pressed (View on an Xbox pad) opens it and shuts it; the left stick or the d-pad steps from spell to spell; the bottom button takes one up, the right one shuts it |
+| Put a spell on a key, or take up one that has no key yet | the right button held on a spell brings up the wheel of keys: flick to a key and let go, or press that key. A spell with no key asks which key as it is taken up | the left button of the four on a spell (or taking up one with no key) asks which key on the ribbons under the book: left and right choose, the bottom button is yes, the right one never mind |
 | Turn a page of the book | the wheel, or a click at the foot of its list | d-pad left and right |
 | Move a spell to another key, the book left open | hold the right button on it: the wheel of keys comes up round it, with what is on each key now. Flick to a key and let go. Or point at it and press that key | hold a trigger on it, push the right stick toward a key, let go of the trigger |
 | Dash (upward with jump held) | Shift | right one of the four |
 | Sprint, jump | Shift held on, Space | press the left stick, bottom button |
 | The Cleave (spell 9) | click to stop time, then drag a line and let go; right button to put it away | right trigger, then right trigger held and the right stick; left trigger |
-| Gather (spell 0) | face the sun and hold; let go and it falls | right trigger held; let go |
-| Zenith (the - key) | hold: a sun grows, then you are carried up; look where it should go and let go | right trigger held; aim with the right stick; let go |
+| Gather (key 8 as made) | face the sun and hold; let go and it falls | right trigger held; let go |
+| Zenith (key 9 as made) | hold: a sun grows, then you are carried up; look where it should go and let go | right trigger held; aim with the right stick; let go |
 | Reset the meadow | R | hold the top one of the four |
 | Pause | P | Start |
 
@@ -162,7 +162,7 @@ All run the built page in a headless, muted browser that never takes the mouse (
 | `tools/hear.mjs` | writes down what would be heard, with no sound card: a WAV, a picture of it, loudness by the second |
 | `tools/gaps.mjs` | plays in real time and reports any frame slower than 30 ms, and any error |
 | `tools/screens.mjs` | a still of each screen: loading, title, playing, paused |
-| `tools/book-check.mjs` | the book of spells, with fewer keys than spells and four spells to a page (`?keys=8&leaf=4`), by the keys and mouse and by a pretend controller: that it comes up, points, turns its pages, takes a spell up, asks which key for one that has none, ties keys by the wheel of keys and by number, and casts nothing; that every spell of the game's own has his drawing and notes; `--stills` for a still of each state |
+| `tools/book-keys.mjs`, `tools/book-pad.mjs` | the book of spells, by the keys and mouse and by a pretend controller: that it opens and stays, steps or points from spell to spell, takes a spell up, asks which key for one that has none, moves a spell to another key (the wheel of keys; on a pad the ribbons), is put away by the menu, is kept shut by the Cleave, and keeps what is carried for the next visit |
 | `tools/scene.mjs` | plays a list of casts and writes down every change of state (what fell, what broke): for checking a sequence, above all time wound back and let go. Needs `npm run serve` |
 | `tools/firebench.mjs` | keeps one patch alight and takes stills from 45 m to inside it: where fire is judged. Needs `npm run serve` |
 | `tools/sounds.mjs` | the recordings: `fetch`, `check`, `cut`, `list` |

@@ -11,8 +11,8 @@ const SHAPES = {
   north: '<path d="M10 4.2 L15.8 14.6 H4.2 Z"/>',
 };
 const NAMES = {
-  ps: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', l3: 'L3', r3: 'R3', start: 'Options', ls: 'Left stick', rs: 'Right stick', dpad: 'D-pad' },
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', l3: 'LS', r3: 'RS', start: 'Menu', ls: 'Left stick', rs: 'Right stick', dpad: 'D-pad' },
+  ps: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', l3: 'L3', r3: 'R3', start: 'Options', ls: 'Left stick', rs: 'Right stick', dpad: 'D-pad', book: 'Touchpad' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', l3: 'LS', r3: 'RS', start: 'Menu', ls: 'Left stick', rs: 'Right stick', dpad: 'D-pad', book: 'View' },
 };
 export const KINDS = [['auto', 'by the controller'], ['ps', 'PlayStation'], ['xbox', 'Xbox']];
 
@@ -27,7 +27,7 @@ export function glyph(kind, button) {
   if (k === 'ps' && SHAPES[button]) return `<span class="pb pbr"><svg viewBox="0 0 20 20">${SHAPES[button]}</svg></span>`;
   const name = NAMES[k][button] ?? button;
   if (['south', 'east', 'west', 'north'].includes(button)) return `<span class="pb pbr">${name}</span>`;
-  if (['ls', 'rs', 'dpad', 'start'].includes(button)) return `<span class="pb word">${name}</span>`;
+  if (['ls', 'rs', 'dpad', 'start', 'book'].includes(button)) return `<span class="pb word">${name}</span>`;
   return `<span class="pb pill">${name}</span>`;
 }
 

@@ -228,7 +228,10 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   let shown = false, at = -1, from = -1, sticky = false, byKey = false, was = false, heldFor = 0, moved = false, leaf = 0, over = null;
   let px = 0, py = 0, written = 0, turned = 0, pace = 1, clock = 0, lastMove = -1, lastLeaf = -1, hiding = 0, device = 'keys';
   let Ls = null, ring = null, hand = -1;
-  const tips = { held: 'Let go to take it up', stay: 'Click to take it up', wheel: 'Flick to a key, and let go', ask: 'Click a key' };
+  const tips = { held: 'Let go to take it up', stay: 'Click to take it up', wheel: 'Flick to a key, and let go', ask: 'Click a key', key: 'Left and right for the key' };
+  // (on a pad: the spell that is being given a key on the ribbons, whether it is being taken up by that, and the key the choice is on)
+  let keying = null, slot = 0;
+  const keyNote = el('div', 'keynote', root);
   // (the wheel of keys: whether it is up, where its middle is, the spell it is round, the key the light is on, where the light was, and whether what holds it open was down)
   let wheelOn = false, wx = 0, wy = 0, wi = -1, pick = -1, home = null, byStick = false, wheelWas = false, stickHeld = false;
   // (and whether it is up to ask which key a spell being taken up is to go on, when it waits and is not held; and whether the button that brought it up so is still down)
@@ -367,6 +370,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   }
   function open(i, held = true) {
     if (shown) return;
+    keyOff();
     clearTimeout(hiding);
     shown = true; sticky = !held; from = i; heldFor = 0; moved = false; at = -1; over = null;
     root.hidden = false; void root.offsetWidth; root.classList.add('up'); document.body.classList.add('booked');
@@ -382,7 +386,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   }
   function close(take) {
     if (!shown) return -1;
-    wheelOff();
+    wheelOff(); keyOff();
     shown = false; sticky = false;
     root.classList.remove('up'); document.body.classList.remove('booked');
     hiding = setTimeout(() => { root.hidden = true; }, 220);
@@ -467,6 +471,57 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   }
   keyed();
 
+  // ---- on a pad: no light to steer. The spells of his list are stepped through, and a key is chosen on the ribbons. ----
+  /** The light, and his study, put on a spell of the list (the leaf turned to where it is). */
+  function focus(i, sound = true) {
+    if (!spells[i]) return;
+    const lf = Math.floor(i / per);
+    if (lf !== leaf) { leaf = lf; lastLeaf = clock; list(); measure(); if (sound) heard('choose'); }
+    const r = entries.get(i)?.med.getBoundingClientRect();
+    if (r) { px = r.left + r.width * 0.62; py = r.top + r.height * 0.62; place(); }
+    over = under(); moved = true; to(i, sound);
+  }
+  /** A step from the spell the study is of to the next one that way in his list: along its row, up or down a row, and off the end of a row on to the next leaf. */
+  function hop(dx, dy) {
+    const i = spells[at] ? at : leaf * per, k = i % per, col = k % ACROSS;
+    let to_ = i;
+    if (dx > 0) to_ = col < ACROSS - 1 || leaf < leaves - 1 ? i + 1 : i;
+    else if (dx < 0) to_ = col > 0 || leaf > 0 ? i - 1 : i;
+    else if (dy > 0) to_ = k + ACROSS < per ? Math.min(i + ACROSS, Math.min(n, (Math.floor(i / per) + 1) * per) - 1) : i;
+    else if (dy < 0) to_ = k - ACROSS >= 0 ? i - ACROSS : i;
+    // (down from the row above the last, where the last is a short one: to the last spell there is, if that is a row down)
+    if (dy > 0 && Math.floor((to_ % per) / ACROSS) === Math.floor(k / ACROSS)) to_ = i;
+    if (to_ !== i && to_ >= 0 && to_ < n) focus(to_);
+  }
+  /** What the ribbons show while a key is chosen: the one the choice is on let down, and under the book what will come of it. */
+  function keyShow() {
+    const i = keying.i, mine = bar.indexOf(i), b = (k) => `<b>${keys[k]}</b>`;
+    hung.forEach((h, k) => h.el.classList.toggle('pick', k === slot));
+    keyNote.innerHTML = slot === mine ? `${spells[i].name} is on ${b(slot)} already<span class="sub">nothing changes</span>` : `${spells[i].name} on ${b(slot)}<span class="sub">${mine < 0 ? `${spells[bar[slot]].name} comes off` : `${spells[bar[slot]].name} goes to ${b(mine)}`}</span>`;
+    keyNote.innerHTML += `<span class="how">${tips.key}</span>`;
+  }
+  /** A spell is to be given a key: the choice begins on the key it has, or on the key of the spell in hand. `taking`: it is being taken up by this. */
+  function keyOn(i, taking) {
+    keying = { i, taking };
+    slot = Math.max(0, bar.indexOf(i) >= 0 ? bar.indexOf(i) : bar.indexOf(hand));
+    root.classList.add('keying'); tip.innerHTML = tips.key;
+    keyShow(); heard('move');
+  }
+  function keyOff() {
+    if (!keying) return;
+    keying = null; root.classList.remove('keying'); for (const h of hung) h.el.classList.remove('pick');
+    tip.innerHTML = sticky ? tips.stay : tips.held;
+  }
+  /** Yes to the key the choice is on: the spell is tied there. If it was being taken up, the book is shut with it in hand, and it is given back. */
+  function keyYes() {
+    const { i, taking } = keying, k = slot;
+    keyOff();
+    if (bar[k] !== i) tie(k, i); else heard('back');
+    if (taking) { at = i; return close(true); }
+    focus(i, false);
+    return -1;
+  }
+
   // ---- what will not stay on the paper: motes of magic rising out of the book, and runes lifting off his circle ----
   { let seed = 7; const dice = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let k = 0; k < 16; k++) { const m = el('div', 'mote', magic); m.style.cssText = `left:${(4 + 92 * dice()).toFixed(1)}%;top:${(16 + 74 * dice()).toFixed(1)}%;--d:${(8 + 9 * dice()).toFixed(1)}s;--w:${(-17 * dice()).toFixed(1)}s;--x:${(-3 + 6 * dice()).toFixed(1)}vh;--o:${(0.4 + 0.5 * dice()).toFixed(2)}`; }
@@ -517,13 +572,39 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     get asking() { return wheelOn && asking; },
     choose() { return wheelOn && asking ? chosen() : -1; },
     refuse() { refused(); },
+    /**
+     * A pad, each frame. `nav`: a step ({ x, y }, one of them -1 or 1), or nothing; `ok`, `back`, `alt`: the bottom,
+     * the right and the left one of its four, struck; `leaf`: a shoulder struck, back or on. In his list a step
+     * moves to the next spell that way, `ok` takes up the one the study is of (one with no key is asked which key
+     * first), `alt` asks which key it is to be on and leaves the book up, `back` shuts the book. Asked which key,
+     * a step left or right moves along the ribbons, `ok` is yes and `back` never mind. Gives back a spell taken up, or -1.
+     */
+    pad({ nav = null, ok = false, back = false, alt = false, leaf: by = 0 } = {}) {
+      if (!shown) return -1;
+      // (the wheel of keys, brought up with the mouse: yes and never mind, as they were)
+      if (wheelOn) { if (asking && ok) return chosen(); if (asking && back) refused(); return -1; }
+      if (keying) {
+        if (nav?.x) { slot = (slot + nav.x + bar.length) % bar.length; keyShow(); if (clock - lastMove > 0.04) { lastMove = clock; heard('move'); } }
+        if (ok) return keyYes();
+        if (back || alt) { const i = keying.i; keyOff(); heard('back'); focus(i, false); }
+        return -1;
+      }
+      if (by) { const was = leaf; turn(by); if (leaf !== was) focus(Math.min(n - 1, leaf * per + (spells[at] ? at % per : 0)), false); }
+      if (nav) hop(nav.x, nav.y);
+      if (ok) { if (!spells[at]) return -1; if (!bar.includes(at)) { keyOn(at, true); return -1; } return close(true); }
+      if (alt && spells[at]) keyOn(at, false);
+      else if (back) close(false);
+      return -1;
+    },
+    /** Whether a key is being chosen on the ribbons, and which the choice is on. */
+    get keying() { return Boolean(keying); }, get slot() { return keying ? slot : -1; },
     /** Shut, and never mind: nothing is taken. */
     drop() { close(false); return -1; },
     /** What is carried has changed: the ribbons, and the keys marked in his list and his study. */
     set(to) {
       // (a spell pointed at on its ribbon may have gone to another ribbon by this: the light goes with it)
       const ribbon = shown && !wheelOn && over?.hung && over.i === at;
-      bar = [...to]; hang(); keyed();
+      keyOff(); bar = [...to]; hang(); keyed();
       if (!shown) return;
       wheelOff();
       const i = at; list(); at = -1; this.show(i, true); measure();
@@ -557,7 +638,8 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
       let took = -1;
       const struck = hit || (down && !was);
       was = down;
-      if (!shown) { if (struck) { open(hand); byKey = Boolean(hit); } else return -1; }
+      // (opened by a key struck, it stays: it is shut by the key again, and nothing is taken by that)
+      if (!shown) { if (!struck) return -1; open(hand, !(hit && !down)); byKey = Boolean(hit); if (sticky) return -1; }
       // (left up to be read, or waiting to be told which key: it is shut by what opened it, and nothing is taken by that)
       else if (sticky || (wheelOn && asking)) { if (struck) close(false); return -1; }
       if (down) heldFor += dt;
@@ -598,7 +680,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     /** A spell taken up some other way while the book is up: it is the one his study is of. */
     show(i, quiet = false) { if (shown && i !== at) { moved = true; to(i, !quiet); } },
     /** What is in hand to play with, 'keys' or 'pad', and what is said under the book for each way of choosing. */
-    told(as, held, stay, wheel = tips.wheel, ask = tips.ask) { device = as === 'pad' ? 'pad' : 'keys'; tips.held = held; tips.stay = stay; tips.wheel = wheel; tips.ask = ask; if (shown) { tip.innerHTML = wheelOn ? (asking ? ask : wheel) : sticky ? stay : held; const i = at; at = -1; to(i, false); } },
+    told(as, held, stay, wheel = tips.wheel, ask = tips.ask, key = tips.key) { device = as === 'pad' ? 'pad' : 'keys'; tips.held = held; tips.stay = stay; tips.wheel = wheel; tips.ask = ask; tips.key = key; if (shown) { tip.innerHTML = keying ? key : wheelOn ? (asking ? ask : wheel) : sticky ? stay : held; const i = at; at = -1; to(i, false); } },
     /** Each frame, by the clock on the wall. */
     update(dt) {
       pace += ((shown ? SLOW : 1) - pace) * Math.min(1, dt * (shown ? 16 : 9));
@@ -607,7 +689,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
       written = Math.min(1, written + dt / 0.7);
       draw();
     },
-    resize() { if (shown) { wheelOff(); px = Math.min(px, innerWidth - 4); py = Math.min(py, innerHeight - 4); place(); relay(); written = 1; draw(); } },
+    resize() { if (shown) { wheelOff(); keyOff(); px = Math.min(px, innerWidth - 4); py = Math.min(py, innerHeight - 4); place(); relay(); written = 1; draw(); } },
     /**
      * While the game loads, under its cover: the book is laid out and painted, and its circle drawn, once. A page
      * and a card build a thing the first time it is really drawn, and that is not to be the first time the book is

@@ -120,9 +120,13 @@
          while a pad's button is held toward it. */
       #reset-tip { position: fixed; right: 3.4vh; top: 3.6vh; display: flex; align-items: center; gap: 0.7em; pointer-events: none; color: #f6ead0; font: 1.75vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; transition: opacity 0.5s; }
       #reset-tip[hidden] { display: none; }
+      #book-tip { position: fixed; right: 3.4vh; top: 8.1vh; display: flex; align-items: center; gap: 0.7em; pointer-events: none; color: #f6ead0; font: 1.75vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; }
+      #book-tip .pb { font-size: 1.05em; }
+      #book-tip[hidden], body.titled #book-tip, body.menued #book-tip, body.shot #book-tip { display: none; }
+      body.booked #book-tip, body.booked #fps { visibility: hidden; }
       #grade-note { position: fixed; left: 3.6vh; top: calc(2.8vh + clamp(46px, 7.4vh, 96px) + 8.6vh); pointer-events: none; color: #f6ead0; font: 1.4vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0; transition: opacity 0.9s; }
       #grade-note.on { opacity: 0.7; }
-      #fps { position: fixed; right: 3.4vh; top: 7.9vh; pointer-events: none; color: #f6ead0; font: 1.5vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; font-variant-numeric: tabular-nums; }
+      #fps { position: fixed; right: 3.4vh; top: 12.6vh; pointer-events: none; color: #f6ead0; font: 1.5vh/1 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 0.1vh 0.5vh rgba(6, 4, 16, 0.75); opacity: 0.8; font-variant-numeric: tabular-nums; }
       #fps[hidden], body.titled #fps, body.menued #fps, body.shot #fps { display: none; }
       #grade-note[hidden], body.titled #grade-note, body.menued #grade-note, body.shot #grade-note { display: none; }
       #reset-tip .pb { font-size: 1.05em; }
@@ -235,6 +239,19 @@
       #book .hang::before { content: ''; position: absolute; left: 50%; top: 0; width: calc(var(--u) * 1.5); height: var(--len); margin-left: calc(var(--u) * -0.75); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 46%, #1b1030), color-mix(in srgb, var(--c) 78%, #2a1840) 45%, color-mix(in srgb, var(--c) 40%, #140a26)); box-shadow: 0 calc(var(--u) * 0.2) calc(var(--u) * 0.5) rgba(4, 2, 12, 0.6); }
       #book .hang .spell { position: absolute; left: 0; top: calc(var(--len) - var(--u) * 0.6); --s: calc(var(--u) * 4.9); width: var(--s); height: var(--s); transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1.3); }
       #book .hang.on { --len: calc(var(--u) * 7.4); }
+      #book .hang { transition: transform 0.16s cubic-bezier(0.2, 0.7, 0.2, 1.3), filter 0.16s; }
+      #book.keying .hang { filter: brightness(0.6) saturate(0.8); }
+      #book.keying .hang.pick { filter: drop-shadow(0 0 calc(var(--u) * 1.2) var(--c)); transform: translateY(calc(var(--u) * -1.6)) scale(1.22); z-index: 2; }
+      #book.keying .nb { filter: brightness(0.55); transition: filter 0.16s; }
+      #book.keying .mark { opacity: 0; }
+      #book .keynote { position: absolute; left: 50%; top: calc(50vh + var(--u) * 27.6); transform: translateX(-50%); padding: calc(var(--u) * 0.9) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 0.8); background: rgba(17, 12, 34, 0.88); box-shadow: 0 0.3vh 1.6vh rgba(6, 4, 16, 0.6); color: #f6ead0; font-size: calc(var(--u) * 2.3); letter-spacing: 0.05em; white-space: nowrap; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.14s; }
+      #book .keynote b { color: #ffe2a0; font-weight: normal; font-size: 1.15em; padding: 0 0.1em; }
+      #book .keynote .sub { display: block; font-style: italic; font-size: 0.74em; opacity: 0.78; margin-top: 0.15em; }
+      #book .keynote .how { display: block; font-size: 0.56em; letter-spacing: 0.2em; text-transform: uppercase; color: #f1d9a4; opacity: 0.85; margin-top: 0.9em; }
+      #book.keying .tip { opacity: 0; }
+      /* (a pad's marks in the book's words are set in the line, as they are everywhere else: the book's own drawings are laid over their boxes) */
+      #book .pb svg { position: static; inset: auto; filter: none; }
+      #book.keying .keynote { opacity: 1; }
       #book .hang .spell.on { transform: scale(1.16); }
       /* The wheel of keys: a paper wheel pinned over the page, round the spell that is to be tied to a key. The
          keys go round it as a clock goes, each with its figure and, beyond that, what is on it now; the one the
@@ -311,12 +328,13 @@
     <div id="spells"></div>
     <div id="book" hidden></div>
     <div id="reset-tip" hidden><span class="k"></span><span class="w">Reset</span></div>
+    <div id="book-tip" hidden><span class="k"></span><span class="w">Spellbook</span></div>
     <div id="grade-note" hidden></div>
     <div id="fps" hidden></div>
     <div id="grab" hidden>Click to play</div>
     <div id="seek" hidden>Looking for a rival</div>
     <div id="cut-tip" hidden>Drag to cut</div>
-    <div id="hint">WASD move &middot; Shift dashes, hold to sprint &middot; Space jump &middot; Left button casts, hold for more<br>1 to 0 or the wheel changes spell &middot; Tab opens the book of spells &middot; V changes the view &middot; P pauses &middot; H hides this</div>
+    <div id="hint">WASD move &middot; Shift dashes, hold to sprint &middot; Space jump &middot; Left button casts, hold for more<br>1 to 9 or the wheel changes spell &middot; Tab opens the book of spells &middot; V changes the view &middot; P pauses &middot; H hides this</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
