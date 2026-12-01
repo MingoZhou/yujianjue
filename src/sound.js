@@ -122,7 +122,7 @@ export function createSound({ offline = 0 } = {}) {
       try { const r = await fetch(`${RECORDINGS}${name}.ogg`); if (r.ok) buffers[name] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* that one is done without */ }
     }));
     // (Doom's spoken lines, public/voice: made for this game with a voice model, so they are its own and in its repo)
-    await Promise.all(['doomword', 'doomsay-1', 'doomsay-2', 'doomsay-3', 'doomsay-5', 'doomsay-7', 'doomsay-8', ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `doomyell-${k}`)].map(async (name) => { try { const r = await fetch(`voice/${name}.ogg`); if (r.ok) buffers[name] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* that line is not heard */ } }));
+    // (御剑诀：原作寂灭诀的英文台词不再加载，换成代码做的钟声：bell)
     await Promise.all([1, 2, 3, 4, 5].map(async (i) => { try { const r = await fetch(`sfx/step${i}.ogg`); if (r.ok) buffers[`free${i}`] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* none */ } }));
     // (turned round now, not in the middle of a spell)
     // (said once, where an agent or a person looking will see it; not an error)
@@ -1103,12 +1103,52 @@ export function createSound({ offline = 0 } = {}) {
     for (const v of doomVoices) { try { v.level.gain.cancelScheduledValues(at); v.level.gain.setTargetAtTime(0, at, fade / 3); v.stop(at + fade + 0.05); } catch { /* it had ended */ } }
     doomVoices.length = 0;
   }
+  // 御剑诀：一口铜钟，敲一下：几道不谐的泛音各自衰减，低的那道最长（寂灭诀里原来的英文台词换成它）
+  const bell = (at, f = 98, gain = 0.8, len = 6, to = head) => {
+    const out = G(0); env(out.gain, at, [[0, 0.0001], [0.006, gain], [len, 0.0001]], true); send(out, { air: 0.5, hills: 0.35, to });
+    for (const [k, g, d] of [[0.5, 0.5, 1], [1, 0.8, 0.8], [1.183, 0.45, 0.6], [1.506, 0.3, 0.45], [2.0, 0.35, 0.4], [2.514, 0.18, 0.3], [3.01, 0.12, 0.22]]) {
+      const o = O('sine', f * k * (0.998 + 0.004 * R())), og = G(0); env(og.gain, at, [[0, 0.0001], [0.004, g], [len * d, 0.0001]], true); chain(o, og, out); o.start(at); o.stop(at + len + 0.1);
+    }
+    const n = noise('pink', at, at + 0.08), nf = F('bandpass', f * 6, 1.2), ng = G(0); env(ng.gain, at, [[0, 0.0001], [0.002, gain * 0.5], [0.07, 0.0001]], true); chain(n, nf, ng, out);
+  };
+  // 御剑诀：一剑破光阴的声音，在代码里做（原作这道法术只有录音，没有录音时是哑的）。
+  // 拖线时：一缕剑气清鸣渐起；松手：出鞘般的一声嘶响，几道金属泛音长鸣；斩落：沉沉一声，石头崩裂。
+  let swordHum = null;
+  function swordCue(o, at) {
+    if (o.what === 'draw') {
+      swordHum?.stop(at + 0.05);
+      const out = G(0); env(out.gain, at, [[0, 0.0001], [0.45, 0.2], [3, 0.15]], true); send(out, { air: 0.45, to: head });
+      const n = noise('pink', at), bp = F('bandpass', 1800, 5); env(bp.frequency, at, [[0, 1200], [2.5, 4200]], true); chain(n, bp, G(0.6), out);
+      const os = [[880, 0.06], [1318.5, 0.035], [1760, 0.025], [2637, 0.012]].map(([f, g]) => { const v = O('sine', f), vg = G(g); chain(v, vg, out); v.start(at); waver(vg, at, at + 40, [3.1, 5.3], g * 0.6); return v; });
+      swordHum = { stop(when) { out.gain.cancelScheduledValues(when); out.gain.setTargetAtTime(0, when, 0.04); n.stop(when + 0.4); for (const v of os) v.stop(when + 0.4); } };
+      return;
+    }
+    if (o.what === 'cancel') { swordHum?.stop(at + 0.1); swordHum = null; return; }
+    if (o.what === 'release') {
+      swordHum?.stop(at + 0.03); swordHum = null; duck(at, 0.08, 0.42);
+      const hiss = noise('white', at, at + 0.7), hp = F('bandpass', 8000, 1.6), hg = G(0);
+      env(hp.frequency, at, [[0, 11000], [0.4, 3000]], true); env(hg.gain, at, [[0, 0.0001], [0.015, 0.55], [0.2, 0.22], [0.6, 0.0001]], true);
+      chain(hiss, hp, hg); send(hg, { air: 0.3, to: head });
+      const cutAt = at + 0.167, ring = G(0); env(ring.gain, cutAt, [[0, 0.0001], [0.008, 0.4], [2.6, 0.0001]], true); send(ring, { air: 0.55, hills: 0.25, to: head });
+      for (const f of [1874, 2641, 3407, 4733, 6020]) { const v = O('sine', f * (0.996 + 0.008 * R())), vg = G(0.2); chain(v, vg, ring); v.start(cutAt); v.stop(cutAt + 2.8); }
+      const clk = noise('white', cutAt, cutAt + 0.05), cf = F('highpass', 3000), cg = G(0); env(cg.gain, cutAt, [[0, 0.0001], [0.002, 0.7], [0.04, 0.0001]], true); chain(clk, cf, cg); send(cg, { to: head });
+      return;
+    }
+    if (o.what === 'hit') {
+      const much = Math.min(1, (o.welds ?? 0) / 40 + (o.trees ?? 0) * 0.3 + (o.ground ?? 0) / 200);
+      const th = O('sine', 110), tg = G(0); env(th.frequency, at, [[0, 130], [0.7, 38]], true); env(tg.gain, at, [[0, 0.0001], [0.01, 0.9], [1.1, 0.0001]], true); chain(th, tg); send(tg, { air: 0.3, hills: 0.4, to: head }); th.start(at); th.stop(at + 1.3);
+      const rb = noise('brown', at, at + 2.4), rl = F('lowpass', 700), rg = G(0); env(rg.gain, at, [[0, 0.0001], [0.02, 0.5 + 0.6 * much], [0.5, 0.3 * (0.4 + much)], [2.3, 0.0001]], true); chain(rb, rl, rg); send(rg, { air: 0.35, hills: 0.4 });
+      if (o.welds > 0) { const cr = noise('white', at + 0.05, at + 1.2), cf = F('bandpass', 1500, 0.8), cg = G(0); env(cg.gain, at + 0.05, [[0, 0.0001], [0.03, 0.3 * (0.4 + much)], [1.1, 0.0001]], true); chain(cr, cf, cg); send(cg, { air: 0.3 }); }
+      return;
+    }
+  }
   function doomCue(what, o) {
     const at = t();
     if (what === 'doomClear') { doomHush(0.18); return; }
     // what is said is heard plainly, whatever else there is: it is not stepped back with the world
     // (one shout of the word, of several: never the same twice running; each cuts the last one off, and they come quicker and higher)
-    if (what === 'doomYell') {
+    if (what === 'doomYell') { bell(at, 130 * (o?.rate ?? 1), 0.6 + 0.2 * (o?.m ?? 0), 2.5); return; }
+    if (what === 'doomYellVoice') {
       const have = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => buffers[`doomyell-${k}`]); if (!have.length) return;
       let k = have[Math.floor(Math.random() * have.length)]; if (k === doomYellWas && have.length > 1) k = have[(have.indexOf(k) + 1) % have.length]; doomYellWas = k;
       doomCut(doomYelled, at); doomYelled = dp(`doomyell-${k}`, { at, gain: 1.3 + 0.35 * (o?.m ?? 0), rate: o?.rate ?? 1, to: head });
@@ -1126,7 +1166,7 @@ export function createSound({ offline = 0 } = {}) {
     // (the other wizard's two spells, before the word: each said, and heard: a small fire thrown and gone out, a breath of frost)
     if (what === 'doomFireball') { dp('doomsay-7', { at, gain: 1.1, to: head }); dp('fireball', { at: at + 0.05, gain: 0.4, rate: 1.9, shape: [[0, 1], [0.35, 0.3], [0.6, 0.001]] })?.stop(at + 0.7); dp('dust', { at: at + 0.6, gain: 0.3, rate: 1.7 }); return; }
     if (what === 'doomFreeze') { dp('doomsay-8', { at, gain: 1.1, to: head }); dp('frostbite', { at: at + 0.05, gain: 0.5, rate: 1.3, shape: [[0, 1], [0.5, 0.4], [0.9, 0.001]] })?.stop(at + 1.0); dp('ice', { at: at + 0.1, gain: 0.3, rate: 1.4 }); return; }
-    if (what === 'doomLine') { const n = o?.n ?? 0; if (n === 5) doomCut(doomYelled, at, 0.05); doomSpoken = dp(n === 0 ? 'doomword' : `doomsay-${n}`, { at, gain: [1.0, 0.95, 1.2, 0.95, 1.5, 1.6, 0.9][n] ?? 1, to: head }); return; }
+    if (what === 'doomLine') { const n = o?.n ?? 0; if (n === 0) bell(at, 65, 1.0, 9); else if (n === 5) bell(at, 82, 0.8, 7); if (!buffers.doomword) return; if (n === 5) doomCut(doomYelled, at, 0.05); doomSpoken = dp(n === 0 ? 'doomword' : `doomsay-${n}`, { at, gain: [1.0, 0.95, 1.2, 0.95, 1.5, 1.6, 0.9][n] ?? 1, to: head }); return; }
     const keep = (v) => { if (v) doomVoices.push(v); return v; };
     // (the word: everything hushed, and the staff's head crackling)
     if (what === 'doomSay') { duck(at, 0.25, 1.5); dp('zap', { at: at + 0.35, gain: 0.22, rate: 1.7 }); dp('zap', { at: at + 0.75, gain: 0.28, rate: 1.4 }); dp('zap', { at: at + 1.1, gain: 0.32, rate: 1.9 }); }
@@ -1169,11 +1209,19 @@ export function createSound({ offline = 0 } = {}) {
     // (and then nothing: only something very low, going away)
     else if (what === 'doomIn') { doomHush(0.07); duck(at, 0.02, 4.6); play('deep', { at: at + 0.05, gain: 0.5, rate: 0.3, low: 260, to: head, shape: [[0, 1], [1.2, 0.3], [2.2, 0.001]] })?.stop(at + 2.3); }
   }
+  let flyWind = null;
   function cue(what, o) {
     if (what.startsWith('doom')) { doomCue(what, o); return; }
     if (what.startsWith('gather')) { moonCue(what, o); return; }
     if (what.startsWith('sun')) { sunCue(what, o); return; }
     const at = t();
+    // 御剑诀：起剑是一声清越的剑鸣、一阵风起；收剑是一声低一些的剑鸣
+    if (what === 'fly') {
+      const on = o?.on, ring = G(0); env(ring.gain, at, [[0, 0.0001], [0.01, on ? 0.32 : 0.22], [2.4, 0.0001]], true); send(ring, { air: 0.6, hills: 0.3, to: head });
+      for (const f of on ? [1318.5, 1975.5, 2637, 3951] : [987.8, 1480, 1975.5]) { const v = O('sine', f * (0.997 + 0.006 * R())), vg = G(0.25); chain(v, vg, ring); v.start(at); v.stop(at + 2.6); }
+      const n = noise('pink', at, at + 1.4), bp = F('bandpass', 900, 0.8), ng = G(0); env(bp.frequency, at, on ? [[0, 500], [0.9, 2400]] : [[0, 2000], [0.9, 500]], true); env(ng.gain, at, [[0, 0.0001], [0.15, 0.4], [1.3, 0.0001]], true); chain(n, bp, ng); send(ng, { air: 0.4, to: head });
+      return;
+    }
     // The Cleave: a soft glowing swoosh while the line is drawn; let go, a short ringing swoosh like a blade drawn,
     // and the world falls silent for the frozen instant; then the cut lands, a deep heavy hit, and stone grinds as
     // the halves begin to slide, with masonry breaking under it.
@@ -1185,6 +1233,7 @@ export function createSound({ offline = 0 } = {}) {
       else { play('boom', { at, gain: 0.9, rate: 0.7 }); play('slam', { at, gain: 1.0, rate: 0.4 }); }
       return;
     }
+    if (what === 'cleave' && !buffers.shing) { swordCue(o, at); return; }
     if (what === 'cleave') {
       if (o.what === 'draw') { cleaveDraw?.stop(at + 0.05); cleaveDraw = play('glint', { at, gain: 0.3, rate: 1.05, air: 0.25, shape: [[0, 0.2], [0.25, 1], [1.4, 0.8], [2.8, 0.001]] }); return; }
       if (o.what === 'cancel') { cleaveDraw?.stop(at + 0.12); cleaveDraw = null; play('glint', { at, gain: 0.12, rate: 0.8, rev: true, low: 2500, shape: [[0, 1], [0.3, 0.001]] })?.stop(at + 0.35); return; }
@@ -1531,6 +1580,12 @@ export function createSound({ offline = 0 } = {}) {
       const m = camera.matrixWorld.elements;
       eye.x = camera.position.x; eye.y = camera.position.y; eye.z = camera.position.z; eye.rx = m[0]; eye.rz = m[2];
       if (world && walker) { stepFeed(world, walker); placeFeed(world, walker, dt); }
+      // 御剑飞行的风声：越快越响、越尖
+      if (walker && (walker.flying || walker.landing)) {
+        if (!flyWind) { const n = noise('pink', t()), bp = F('bandpass', 600, 0.7), lp = F('lowpass', 3000), g = G(0); chain(n, bp, lp, g); send(g, { air: 0.2, to: head }); flyWind = { n, bp, g }; }
+        const sp = Math.min(1, (walker.flySpeed ?? 0) / 38), at = t();
+        flyWind.g.gain.setTargetAtTime(0.04 + 0.42 * sp * sp, at, 0.25); flyWind.bp.frequency.setTargetAtTime(380 + 1600 * sp, at, 0.3);
+      } else if (flyWind) { const at = t(); flyWind.g.gain.setTargetAtTime(0, at, 0.3); flyWind.n.stop(at + 1.5); flyWind = null; }
       // (the birds leave for anything violent, and for as long as it lasts)
       if (blast.phase === 'gather' || blast.phase === 'fall' || hole.phase !== 'idle' || twister.phase !== 'idle' || (gather && gather.phase !== 'idle')) hushed(10);
       if (gather) moonFeed(gather);

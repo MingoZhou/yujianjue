@@ -10,12 +10,15 @@ import { ball, block, knead, put, roll, sstep } from '../shape.js';
 import { AIR, GROUND, MAP, SUN, shadowed } from '../air.js';
 import { createGrass, createFlowers } from '../grass.js';
 import { createPaint, createDabs, createSolids } from '../paint.js';
+import { HALO, createHeaven } from './heaven.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2, C = (hex) => new THREE.Color(hex);
 export const WATER = -0.14;
 const HOME = [0, -4], EDGE = 84;
 const CIRCLE = [5, -31], POND = [19, 5, 7.5];
+// 御剑诀：再添几处池塘（x, z, 半径）
+const PONDS = [[-30, -7, 6.2], [12, -15, 4.8], [40, 28, 4.6]];
 // (a hill at the meadow's north end, behind the hamlet, to stand on above its roofs: where, how far its foot is, how high)
 const HILL = [4, 72, 27, 9];
 /** Whether a place is on the hill: the one piece of land the Cleave cuts, for now. */
@@ -43,7 +46,7 @@ const streamLine = new THREE.CatmullRomCurve3(STREAM.map(([x, z]) => V(x, 0, z))
 const wayLine = new THREE.CatmullRomCurve3(WAY.map(([x, z]) => V(x, 0, z))).getPoints(60).map((p) => [p.x, p.z]);
 const nearStream = along(streamLine), nearWay = along(wayLine);
 /** How far inside the water's edge (x, z) is: above 0 in the stream or the pond. */
-const wet = (x, z) => Math.max(1.7 - nearStream(x, z), POND[2] - Math.hypot(x - POND[0], z - POND[1]) + 1.2 * noise(x * 0.3, z * 0.3));
+const wet = (x, z) => { let w = Math.max(1.7 - nearStream(x, z), POND[2] - Math.hypot(x - POND[0], z - POND[1]) + 1.2 * noise(x * 0.3, z * 0.3)); for (const [px, pz, pr] of PONDS) w = Math.max(w, pr - Math.hypot(x - px, z - pz) + 1.1 * noise(x * 0.3 + 5, z * 0.3 + 3)); return w; };
 
 function raw(x, z) {
   const w = wet(x, z), r = Math.hypot(x - HOME[0], z - HOME[1]);
@@ -250,7 +253,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   };
   const show = (c) => { heightData[c * 4 + 3] = THREE.DataUtils.toHalfFloat(rideMap[c]); heightData[c * 4] = THREE.DataUtils.toHalfFloat(madeAt[c] + dugMap[c]); heightData[c * 4 + 1] = THREE.DataUtils.toHalfFloat(dugMap[c]); heightData[c * 4 + 2] = THREE.DataUtils.toHalfFloat(bareMap[c]); };
   // The trees magic can touch: where each is, the boughs of its crown, and what has happened to it. (0 is no tree.)
-  const trees = [null], treeData = new Uint8Array(64 * 4), treeTex = new THREE.DataTexture(treeData, 64, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const trees = [null], treeData = new Uint8Array(128 * 4), treeTex = new THREE.DataTexture(treeData, 128, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   treeTex.magFilter = treeTex.minFilter = THREE.NearestFilter;
   treeTex.needsUpdate = true;
   U.tTrees.value = treeTex;
@@ -285,7 +288,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // ============================================================================================== the maps of the ground
-  say('Waking the meadow');
+  say('唤醒草野');
   await turn();
   {
     const N = DN, h = heightData = new Uint16Array(N * N * 4), kind = kindMap = new Uint8Array(N * N * 4);
@@ -313,14 +316,14 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   U.tState.value = stateTex;
 
   // ============================================================================================================ the sky
-  say('Painting the sky');
+  say('绘就天穹');
   await turn();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') }, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0.023) }, uDoomSky: { value: new THREE.Vector4(0, 1, 0, 0) }, uDoomB: { value: new THREE.Vector4(0.1, 0, 0, 0) }, uBlow: { value: new THREE.Vector4(0, 1, 0, 0) }, uBlowK: { value: 0 } },
+    uniforms: { uNow: U.uNow, uSun: U.uSun, uZenith: { value: C('#2f79e6') }, uHorizon: { value: C('#b9e2ff') }, uCloud: { value: C('#fffaf0').multiplyScalar(1.45) }, uCloudMid: { value: C('#f6e4ee') }, uCloudShade: { value: C('#9fb4ea') }, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0.023) }, uDoomSky: { value: new THREE.Vector4(0, 1, 0, 0) }, uDoomB: { value: new THREE.Vector4(0.1, 0, 0, 0) }, uBlow: { value: new THREE.Vector4(0, 1, 0, 0) }, uBlowK: { value: 0 }, uCourt: { value: HALO.clone().sub(V(HOME[0], 2, HOME[1])).normalize() } },
     vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec4 uEclipse; uniform vec4 uDoomSky; uniform vec4 uDoomB; uniform vec4 uBlow; uniform float uBlowK; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
+      varying vec3 vDir; uniform float uNow; uniform vec3 uSun; uniform vec3 uCourt; uniform vec4 uEclipse; uniform vec4 uDoomSky; uniform vec4 uDoomB; uniform vec4 uBlow; uniform float uBlowK; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
@@ -353,6 +356,19 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
           cc = mix(cc, uCloud, smoothstep(0.5, 0.85, light));
           cc = mix(cc, uCloudShade * 0.9, under * 0.5);
           col = mix(col, cc, c * 0.96);
+        }
+        // 御剑诀：天庭的祥光。从宝殿身后的法阵放出，一道道金光铺满那半边天
+        {
+          float ca = dot(d, uCourt);
+          if (ca > 0.2) {
+            vec3 ax = normalize(cross(uCourt, vec3(0.0, 1.0, 0.0))), ay = cross(ax, uCourt);
+            float th = atan(dot(d, ay), dot(d, ax)), ang = acos(min(ca, 1.0));
+            float rays = pow(0.5 + 0.5 * sin(th * 9.0 + 2.0 * sin(th * 3.0 + uNow * 0.05)), 3.0) * (0.55 + 0.45 * sin(th * 23.0 - uNow * 0.03));
+            float glow = exp(-ang / 0.07) * 0.45 + exp(-ang / 0.25) * 0.3;
+            float beam = rays * exp(-ang / 0.5) * smoothstep(0.04, 0.2, ang);
+            col += vec3(1.0, 0.84, 0.52) * (glow + beam * 0.32) * (1.0 - 0.8 * uEclipse.y);
+            col = mix(col, col * vec3(1.06, 0.98, 0.9), exp(-ang / 0.4));
+          }
         }
         if (uEclipse.y > 0.0 || uEclipse.z > 0.0) {
           // (Gather: something stands before the sun. The day goes out of the sky: deep blue overhead, and an ember of
@@ -395,7 +411,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   group.add(sky);
 
   // ========================================================================================================= the ground
-  say('Rolling out the grass');
+  say('铺开芳草');
   await turn();
   // (the land near by has a point for each cell of the picture of its height, and is set where the picture says as it
   // is drawn: so what is dug out of it, or heaped on it, is seen at once and costs nothing more)
@@ -591,12 +607,15 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // ============================================================================================================= trees
-  say('Growing the trees');
+  say('种下桃竹');
   await turn();
   const GREEN = { ramp: ['#0f4a3a', '#1f7a3c', '#4fa83a', '#9fd040', '#e2e85a'].map(C), gold: C('#f4d84a') };
   const WARM = { ramp: ['#1f5236', '#3c8a3a', '#84b838', '#cfd844', '#f6ec6a'].map(C), gold: C('#ffd24a') };
   const PINE = { ramp: ['#062a30', '#0d4038', '#1b5c40', '#3c8448', '#86b050'].map(C) };
   const FAR = { ramp: ['#134a3c', '#256e40', '#4f983e', '#93c446', '#d8e060'].map(C), gold: C('#ecd658') };
+  // 御剑诀：桃花（深处胭脂，向阳处粉白），竹叶（青翠，梢头嫩黄）
+  const PEACH = { ramp: ['#a8506a', '#d47390', '#ee93ad', '#fbbccd', '#fff2f5'].map(C), gold: C('#ffffff') };
+  const BAMBOO = { ramp: ['#123a2a', '#25603a', '#428a3e', '#7cb24c', '#c2dc70'].map(C), gold: C('#e4e27a') };
   const ramp = (pal, t) => { t = Math.min(0.999, Math.max(0, t)) * 4; const i = Math.floor(t); return tmp.copy(pal.ramp[i]).lerp(pal.ramp[i + 1], t - i); };
   /** A bough of leaves: a dark mass, and touches of leaves all over it and loosely round its edge. `mid`: the middle of the whole crown. */
   function clump(c, r, pal, mid, { leaf = 0.2, dens = 150, squash = 0.8, sway = 0.6 } = {}, part = 0) {
@@ -621,13 +640,14 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
     }
   }
   /** A round tree: a trunk that forks, boughs out to its crown, and the crown a dome of boughs of leaves. */
-  function tree(x, z, { h = 9, spread = 4, pal = GREEN, lean = 0, far = false, bark = '#8f5a3c' } = {}) {
+  function tree(x, z, { h = 9, spread = 4, pal = GREEN, lean = 0, far = false, bark = '#8f5a3c', petal = false } = {}) {
     const y0 = ground(x, z) - 0.25, r0 = 0.1 + h * 0.034;
     begin(x, z, y0, h, spread, far);
     const fork = V(x + lean * 0.4 + (R() - 0.5) * 0.4, y0 + h * 0.42, z + (R() - 0.5) * 0.4), top = V(x + lean, y0 + h * 0.66, z + (R() - 0.5) * 0.5), mid = V(x + lean, y0 + h * 0.66, z);
     let stem = null, core = 0;
     if (!far) {
       growing.kind = 'tree';
+      if (petal) growing.petal = true;
       stem = trunk([V(x, y0, z), V(x + lean * 0.1 + (R() - 0.5) * 0.3, y0 + h * 0.2, z + (R() - 0.5) * 0.3), fork, top], (t) => r0 * (1.3 - 0.95 * t) * (1 + 0.9 * Math.max(0, 0.1 - t) / 0.1), 4, bark, { around: 12, every: 0.3, amount: 0.03, grain: 2.2, scale: 13, moss: 0.35 });
       // (the middle of the crown is one part; each bough that reaches out from it is another)
       core = newPart({ kind: 'crown', c: [mid.x, mid.y + spread * 0.5, mid.z], side: spread * 1.0, to: stem.ids[3], at: [top.x, top.y, top.z] });
@@ -694,23 +714,72 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
     for (let i = 0; i < 2; i++) clump(V(x + (R() - 0.5) * r * 1.5, y + r * 0.34, z + (R() - 0.5) * r * 1.5), r * 0.62, pal, mid, { leaf: 0.15, dens: 170, squash: 0.7 });
     end();
   }
+  /** 竹：一丛几竿。竿青、有节、细而高，梢头向外弯，叶子一簇簇垂在上半截。每一竿都是一棵会被火烧、冰冻、风吹、斩断的树。 */
+  function bamboo(cx, cz, n = 5, spread = 2, hmax = 11) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + R() * 1.1, d = spread * (0.25 + 0.75 * Math.sqrt(R())), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      const h = hmax * (0.72 + 0.28 * R()), y0 = ground(x, z) - 0.2, r0 = 0.07 + 0.04 * R(), bend = 0.5 + 1.4 * R();
+      const lx = Math.cos(a) * bend + (R() - 0.5) * 0.6, lz = Math.sin(a) * bend + (R() - 0.5) * 0.6;
+      begin(x, z, y0, h, 1.8, false);
+      growing.kind = 'bamboo';
+      const pts = [V(x, y0, z), V(x + lx * 0.06, y0 + h * 0.35, z + lz * 0.06), V(x + lx * 0.3, y0 + h * 0.7, z + lz * 0.3), V(x + lx, y0 + h, z + lz)], rad = (t) => r0 * (1.05 - 0.5 * t);
+      const skin = any(['#6e9a3e', '#7ea646', '#5c8a3a', '#91a94a']), node = C(skin).offsetHSL(0.02, -0.05, 0.08);
+      const stem = trunk(pts, rad, 3, skin, { around: 9, every: 0.35, amount: 0.003, grain: 1, scale: 2.5, moss: 0.04 });
+      // (the nodes: a raised ring every so often, closer together low down, and a pale band of bloom just under each)
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L = curve.getLength();
+      for (let s = 0.25 + 0.15 * R(); s < L * 0.985; s += 0.28 + 0.36 * (s / L) + 0.06 * R()) {
+        const u = s / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), t), r = rad(u);
+        solids.part = stem.at(p.y);
+        solids.add(new THREE.TorusGeometry(r * 1.02, r * 0.13, 4, 10).applyQuaternion(q).translate(p.x, p.y, p.z), node, { bark: true, scale: 9 });
+        solids.add(new THREE.CylinderGeometry(r * 1.012, r * 1.012, 0.05, 10, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), t)).translate(p.x - t.x * 0.05, p.y - t.y * 0.05, p.z - t.z * 0.05), '#c9d6a6', { bark: true, scale: 9 });
+      }
+      solids.part = 0;
+      // (its leaves: from each node up the top half, a twig or two out and down, and slender leaves all along each twig, hanging)
+      const mid = V(x + lx * 0.55, y0 + h * 0.8, z + lz * 0.55);
+      const crown = newPart({ kind: 'crown', c: [mid.x, mid.y, mid.z], side: 2.2, to: stem.ids[2], at: [pts[2].x, pts[2].y, pts[2].z] });
+      dabs.part = crown;
+      for (let u = 0.42 + 0.05 * R(); u < 1.001; u += 0.045 + 0.03 * R()) {
+        const p = curve.getPointAt(Math.min(1, u));
+        for (let tw = 0; tw < (u > 0.9 ? 3 : 2); tw++) {
+          const aa = R() * TAU, reach = (0.55 + 0.75 * R()) * (1.15 - 0.45 * u), dx = Math.cos(aa), dz = Math.sin(aa), n = 5 + Math.floor(R() * 5);
+          growing.clumps.push([p.x + dx * reach * 0.6, p.y - 0.2, p.z + dz * reach * 0.6, 0.45 + 0.3 * reach, crown]);
+          if (Math.hypot(p.x - HOME[0], p.z - HOME[1]) < 80) crowns.push([p.x + dx * reach * 0.6, p.y - 0.2, p.z + dz * reach * 0.6, 0.4 + 0.25 * reach]);
+          for (let k = 0; k < n; k++) {
+            const f = (k + 0.5 + 0.3 * (R() - 0.5)) / n, ox = dx * reach * f + (R() - 0.5) * 0.3, oz = dz * reach * f + (R() - 0.5) * 0.3, oy = -0.55 * reach * f * f + 0.25 * reach * f - 0.1 * R();
+            nrm.set(dx * 0.7 + (R() - 0.5) * 0.4, 0.55 + 0.3 * R(), dz * 0.7 + (R() - 0.5) * 0.4).normalize();
+            const tone = 0.22 + 0.45 * (nrm.dot(SUN) * 0.5 + 0.5) + 0.25 * u + 0.18 * (R() - 0.5);
+            ramp(BAMBOO, tone);
+            if (tone > 0.75 && R() < 0.2) tmp.lerp(BAMBOO.gold, 0.4);
+            dabs.add(p.x + ox, p.y + oy, p.z + oz, { w: 0.2 + 0.1 * R(), h: 0.26 + 0.12 * R(), turn: (R() - 0.5) * 0.8, seed: R(), kind: 0, colour: tmp, normal: nrm.clone(), inner: 0.4 + 0.6 * f, sway: 0.7 + 0.5 * u });
+          }
+        }
+      }
+      dabs.part = 0;
+      colliders.push({ x, z, r: r0 + 0.18, tree: growing });
+      end();
+    }
+  }
   tree(-9, 15, { h: 11.5, spread: 5.2, lean: -0.6 });
-  tree(12.5, 21, { h: 9, spread: 4.2, pal: WARM });
-  tree(-23, -2, { h: 10, spread: 4.6, pal: WARM, lean: 0.5 });
+  tree(12.5, 21, { h: 8.5, spread: 4.4, pal: PEACH, bark: '#5a3a34', petal: true });
+  tree(-22, -1, { h: 10, spread: 4.6, pal: WARM, lean: 0.5 });
   tree(23, -13, { h: 10.5, spread: 4.8 });
-  tree(-14, -25, { h: 9.5, spread: 4.4 });
+  tree(-14, -25, { h: 8.5, spread: 4.4, pal: PEACH, bark: '#5a3a34', petal: true });
   tree(-31, 23, { h: 10, spread: 4.6 });
   tree(31, 27, { h: 9.5, spread: 4.4, pal: WARM });
   tree(-5, -47, { h: 11, spread: 5 });
   tree(27, -39, { h: 9, spread: 4.2, pal: WARM });
-  tree(29, 11.5, { h: 8.5, spread: 3.8, lean: -0.8 });
+  tree(29, 11.5, { h: 8, spread: 4, lean: -0.8, pal: PEACH, bark: '#5a3a34', petal: true });
+  tree(-11, -8, { h: 7, spread: 3.6, lean: 0.4, pal: PEACH, bark: '#5a3a34', petal: true });
+  tree(6, 14, { h: 7, spread: 3.4, lean: -0.3, pal: PEACH, bark: '#5a3a34', petal: true });
   tree(-36, -30, { h: 10, spread: 4.6 });
   tree(14, -44, { h: 8.5, spread: 3.8, pal: WARM });
   for (const [x, z, h] of [[-40, -14, 17], [-44, -3, 15], [39, -26, 17], [43, -12, 14.5], [-33, -43, 16], [18, -55, 17.5], [-12, -58, 15.5], [-46, 12, 16], [46, 6, 15]]) pine(x, z, h);
-  for (const [x, z, r] of [[-12.5, 12, 1.1], [15, 18.5, 0.9], [-20, 1, 1.0], [25.5, -10, 1.1], [-17, -22, 0.9], [9, 9.5, 0.8], [-7, -6, 0.9], [12, -20, 1.0], [-27, 13, 1.1], [33, 20, 1.0], [-3, -40, 0.9], [22, -33, 1.0], [26, 14, 0.8]]) bush(x, z, r, R() < 0.4 ? WARM : GREEN);
+  // 竹林：堂后一丛，塔西一丛，东池边与牌楼东各一丛
+  bamboo(-16, 46, 11, 3, 14); bamboo(-36, 14, 9, 2.6, 13); bamboo(19.5, -19, 8, 2.2, 12); bamboo(43, 40, 9, 2.6, 13.5);
+  for (const [x, z, r] of [[-12.5, 12, 1.1], [15, 18.5, 0.9], [-20, 1, 1.0], [25.5, -10, 1.1], [-17, -22, 0.9], [9, 9.5, 0.8], [-7, -6, 0.9], [13, -22, 1.0], [-27, 13, 1.1], [33, 20, 1.0], [-3, -40, 0.9], [22, -33, 1.0], [26, 14, 0.8]]) bush(x, z, r, R() < 0.4 ? WARM : GREEN);
 
   // ===================================================================================================== rocks and stones
-  say('Setting the stones');
+  say('安放山石');
   await turn();
   const ROCK = ['#b4aea4', '#a8a298', '#c0b8aa', '#9c988f'];
   /** A boulder: a lump with flats on it. */
@@ -744,22 +813,17 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   {
     const COLS = 8, ROWS = 4, cv = document.createElement('canvas');
     cv.width = 512; cv.height = 256;
-    const g = cv.getContext('2d'), RR = rng(77);
+    // 御剑诀：符文换成汉字与八卦。前八格是八卦（三道爻，阳爻一整道，阴爻断开），其后是五行（金木水火土）、
+    // 八卦之名、天地风雷与敕令斩剑道炁罡，用毛笔字写。法阵（sigil.js）与石上的刻字都从这里取。
+    const g = cv.getContext('2d');
     g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
-    for (let k = 0; k < COLS * ROWS; k++) {
-      const ox = (k % COLS) * 64, oy = Math.floor(k / COLS) * 64, P = (c, r) => [ox + 20 + c * 12, oy + 10 + r * 11];
-      g.lineWidth = 4.5;
-      const line = (a, b) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
-      const stave = Math.floor(RR() * 3);
-      if (RR() < 0.85) line(P(stave, 0), P(stave, 4));
-      const strokes = 2 + Math.floor(RR() * 2);
-      for (let s = 0; s < strokes; s++) {
-        const r0 = Math.floor(RR() * 4), c1 = (stave + 1 + Math.floor(RR() * 2)) % 3, r1 = Math.min(4, Math.max(0, r0 + (RR() < 0.5 ? 1 : -1) * (1 + Math.floor(RR() * 2))));
-        line(P(stave, r0), P(c1, r1));
-        if (RR() < 0.35) line(P(c1, r1), P(stave, Math.min(4, r1 + 1)));
-      }
-      if (RR() < 0.3) { const [x, y] = P(Math.floor(RR() * 3), Math.floor(RR() * 5)); g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill(); }
+    for (let k = 0; k < 8; k++) {
+      const ox = (k % COLS) * 64, oy = Math.floor(k / COLS) * 64;
+      for (let l = 0; l < 3; l++) { const y = oy + 16 + l * 16, yang = (k >> (2 - l)) & 1; if (yang) g.fillRect(ox + 10, y - 4.5, 44, 9); else { g.fillRect(ox + 10, y - 4.5, 18, 9); g.fillRect(ox + 36, y - 4.5, 18, 9); } }
     }
+    try { await Promise.race([document.fonts?.load('52px "Ma Shan Zheng"'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* 用系统字体 */ }
+    g.font = '50px "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "WenQuanYi Zen Hei", "Noto Sans CJK SC", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    [...'金木水火土乾坤震巽坎离艮兑天地风雷敕令斩剑道炁罡'].forEach((ch, i) => { const k = 8 + i, ox = (k % COLS) * 64, oy = Math.floor(k / COLS) * 64; g.fillText(ch, ox + 32, oy + 34); });
     const atlas = new THREE.CanvasTexture(cv);
     atlas.colorSpace = THREE.NoColorSpace;
     atlas.generateMipmaps = false; atlas.minFilter = atlas.magFilter = THREE.LinearFilter;
@@ -796,7 +860,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // =========================================================================================================== far off
-  say('Laying in the hills');
+  say('远山如黛');
   await turn();
   {
     // woods on the hills beyond: trees and pines, hundreds of them, small with distance
@@ -855,6 +919,10 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
     }));
     ranges.frustumCulled = false;
     group.add(ranges);
+    // 御剑诀：天庭
+    say('天庭显化');
+    await turn();
+    createHeaven(U, group);
   }
 
   const leaves = dabs.build();

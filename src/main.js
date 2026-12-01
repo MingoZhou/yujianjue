@@ -304,8 +304,8 @@ const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, 
 // to the next, by the names the spells go by in the code.
 const keptBar = !capture && !testing;
 let carried = null;
-try { const kept = keptBar ? JSON.parse(localStorage.getItem('small-magic.bar') ?? 'null') : null; if (Array.isArray(kept)) carried = kept.map((id) => SPELLS.findIndex((s) => s.key === id)).filter((i) => i >= 0); } catch { /* nothing kept */ }
-const onBar = (bar) => { spellsBar.set(bar); book?.set(bar); if (keptBar) try { localStorage.setItem('small-magic.bar', JSON.stringify(bar.map((i) => SPELLS[i].key))); } catch { /* nowhere to keep it */ } };
+try { const kept = keptBar ? JSON.parse(localStorage.getItem('yujianjue.bar.v2') ?? 'null') : null; if (Array.isArray(kept)) carried = kept.map((id) => SPELLS.findIndex((s) => s.key === id)).filter((i) => i >= 0); } catch { /* nothing kept */ }
+const onBar = (bar) => { spellsBar.set(bar); book?.set(bar); if (keptBar) try { localStorage.setItem('yujianjue.bar.v2', JSON.stringify(bar.map((i) => SPELLS[i].key))); } catch { /* nowhere to keep it */ } };
 // The book of spells (book.js): the wizard's notebook, with his list of every spell there is, his study of the one
 // pointed at, and those carried hanging from it on ribbons. Held up by Tab, or by a shoulder of a pad held on; its
 // sounds are a menu's. It is the sandbox's, as the spell bar is. While it is up the number keys and the wheel are
@@ -407,6 +407,31 @@ function gustOn(dt, inp) {
   if (rode > 0 && hop.t <= 0) { walker.vel.x += hop.way[0] * D.carry; walker.vel.z += hop.way[1] * D.carry; if (hop.up > 0) walker.vel.y = 2; walker.hang = false; }
   hop.since = hop.t > 0 ? 0 : hop.since + dt;
 }
+let peaches = null;
+// 御剑飞行：风线从身边掠过，剑下拖着一道淡淡的剑光
+const flyDir = new THREE.Vector3(), flySide = new THREE.Vector3(), flyUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+function flyFx(dt) {
+  if (!(walker.flying || walker.landing)) return;
+  const v = walker.vel, sp = walker.flySpeed, f = walker.feet;
+  if (sp > 5) {
+    flyDir.copy(v).divideScalar(sp); flySide.crossVectors(flyDir, UP); if (flySide.lengthSq() < 1e-4) flySide.set(1, 0, 0); flySide.normalize(); flyUp.crossVectors(flySide, flyDir);
+    const n = Math.min(40, (sp - 5) * 1.6) * dt * 6;
+    for (let q = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); q > 0; q--) {
+      const ahead = 5 + 16 * Math.random(), a = Math.random() * 6.283, off = 1.8 + 4 * Math.random(), c = camera.position;
+      fx.spawn({ kind: 5, x: c.x + flyDir.x * ahead + (flySide.x * Math.cos(a) + flyUp.x * Math.sin(a)) * off, y: c.y + flyDir.y * ahead + (flySide.y * Math.cos(a) + flyUp.y * Math.sin(a)) * off, z: c.z + flyDir.z * ahead + (flySide.z * Math.cos(a) + flyUp.z * Math.sin(a)) * off, vx: -v.x * 0.4, vy: -v.y * 0.4, vz: -v.z * 0.4, life: 0.22 + 0.2 * Math.random(), size: [0.022, 0.022], colour: [0.94, 1, 0.97], alpha: 0.25 + 0.3 * Math.min(1, sp / 30), rot: 35 + 60 * Math.random() });
+    }
+  }
+  // (剑光：脚下一缕青色的光点，落在身后)
+  const m = (2 + sp * 0.4) * dt * 6;
+  for (let q = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0); q > 0; q--) fx.spawn({ kind: 3, x: f.x + fx.rnd(0.5), y: f.y - 0.05 + fx.rnd(0.1), z: f.z + fx.rnd(0.5), vx: -v.x * 0.15 + fx.rnd(0.4), vy: -0.3 + fx.rnd(0.3), vz: -v.z * 0.15 + fx.rnd(0.4), life: 0.6 + 0.6 * Math.random(), size: [0.09, 0.09], colour: [0.55, 0.92, 1] });
+}
+// (起剑、收剑时屏幕上方一行小字)
+let flyNoteEl = null, flyNoteT = 0;
+function flyNote(on) {
+  if (!flyNoteEl) { flyNoteEl = document.createElement('div'); flyNoteEl.className = 'fly-note'; document.body.append(flyNoteEl); }
+  flyNoteEl.textContent = on ? '御剑飞行 · W 向前 · 空格升 · C 降 · Shift 疾飞 · F 落地' : '收剑落地';
+  flyNoteEl.classList.add('on'); clearTimeout(flyNoteT); flyNoteT = setTimeout(() => flyNoteEl.classList.remove('on'), on ? 4200 : 1600);
+}
 function tick(dt) {
   dt = Math.min(dt, 1 / 20);
   // (a blast all but stops time for the instant it lands)
@@ -415,7 +440,7 @@ function tick(dt) {
   // (and the book of spells all but stops it for as long as it is up)
   const pace = clock.pace * blast.pace * hole.pace * time.pace * (cleave?.pace ?? 1) * (giant?.pace ?? 1) * (gather?.pace ?? 1) * (zenith?.pace ?? 1) * (doom?.pace ?? 1) * (book?.pace ?? 1), back = time.back;
   // (a singularity opens the eye wider)
-  const fovNow = world.fov + hole.fov + (gather?.fov ?? 0) + (zenith?.fov ?? 0) + (doom?.fov ?? 0) + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes)));
+  const fovNow = world.fov + hole.fov + (gather?.fov ?? 0) + (zenith?.fov ?? 0) + (doom?.fov ?? 0) + (duel?.fov ?? 0) + (cleave?.fov ?? 0) + (giant?.fov ?? 0) + (duel ? 0 : 9 * Math.sin(Math.PI * Math.min(1, hop.t / RULES.dash.takes))) + walker.ride * (3 + Math.min(16, walker.flySpeed * 0.32));
   if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
@@ -423,6 +448,10 @@ function tick(dt) {
   if (handOn) { const h = hand.take(dt); inp.look.x += h.look.x; inp.look.y += h.look.y; if (h.visible) { if (!inp.cast) inp.cast = h.cast; if (h.spell && !inp.spell) inp.spell = h.spell; } if (staff) staff.hand = h.visible ? hand.cursor : null; }
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; inp.book = inp.bookHit = false; }
   if (inp.view && me) third = !third;
+  // 御剑诀：F 起剑飞行 / 收剑落地（对决里、被法术定住时不行）
+  if (inp.fly && !deaf && !duel && !doom?.locked && !zenith?.locked && !giant?.locked && !cleave?.locked) { walker.fly(!walker.flying); sound?.cue('fly', { on: walker.flying }); flyNote(walker.flying); }
+  if (walker.flying && (doom?.locked || zenith?.locked || giant?.locked)) walker.fly(false);
+  if (walker.flying || walker.landing) { inp.dash = false; inp.jump = false; }
   duel?.shape(inp);
   // (the book of spells: while it is up the mouse moves its point of light and the view holds still, and nothing is
   // cast under it. It does not break in on a spell that has the look to itself. What it gives back is in hand.)
@@ -461,6 +490,7 @@ function tick(dt) {
   // (and so is the book's)
   walker.update(dt * (cleave?.pace ?? 1) * (book?.pace ?? 1), inp);
   if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1) * (book?.pace ?? 1), inp);
+  flyFx(dt);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks
   // along the way he faces and a little to the left of it, so that he stands large in the right of the view with
   // his rival beyond him, and the menu has the left.)
@@ -514,6 +544,18 @@ function tick(dt) {
   // (Doom's end: the meadow is put back in the dark)
   if (doom?.wants) { doom.took(); resetMeadow(); }
   fire.step(dt * pace, camera.position);
+  // 御剑诀：桃花树上时时飘下几片花瓣，随风斜落
+  if (pace > 0.2) {
+    peaches ??= world.trees.filter((t) => t?.petal);
+    const W = air.uniforms.uWind.value;
+    for (const t of peaches) {
+      if (t.gone || t.down || t.burnt > 0.5 || t.burning > 0.2 || t.frost > 0.5 || !t.clumps.length || Math.hypot(t.x - camera.position.x, t.z - camera.position.z) > 70) continue;
+      for (let n = 2.2 * dt * pace, q = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); q > 0; q--) {
+        const c = t.clumps[Math.floor(Math.random() * t.clumps.length)];
+        fx.spawn({ kind: 4, x: c[0] + fx.rnd(c[3]), y: c[1] - c[3] * 0.3 + fx.rnd(c[3] * 0.4), z: c[2] + fx.rnd(c[3]), vx: W.x * W.z * 1.2 + fx.rnd(0.4), vy: -0.2, vz: W.y * W.z * 1.2 + fx.rnd(0.4), life: 5 + 3 * Math.random(), size: [0.055, 0.055], colour: [1, 0.66 + 0.18 * Math.random(), 0.78], grav: -0.9, drag: 1.4, rot: Math.random() * 6.283, spin: fx.rnd(4) });
+      }
+    }
+  }
   // (what the Cleave's blast throws is not slowed by the Cleave's own slowing of the world: by everything else, it is)
   { const cp = cleave?.pace ?? 1; fx.update(dt * pace - time.went, cp > 0.02 ? (dt * pace) / cp - time.went : dt * pace - time.went); }
   time.after(dt * pace);
@@ -553,7 +595,7 @@ function tick(dt) {
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
   if (grade.shadowEvery > 1 && --shadowIn <= 0) { shadowIn = grade.shadowEvery; renderer.shadowMap.needsUpdate = true; }
-  post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 || (zenith?.view.k ?? 0) > 0.03 || (doom?.view.k ?? 0) > 0.03 ? null : staff, SUN);
+  if (!window.lab?.dry) post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 || (zenith?.view.k ?? 0) > 0.03 || (doom?.view.k ?? 0) > 0.03 ? null : staff, SUN);
   // (Doom: what is said stands over whoever says it, kept inside the view; and its dark)
   if (doom) {
     const b = doom.black, ir = doom.iris;
@@ -582,6 +624,9 @@ const lab = window.lab = {
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },
   doll: { man: { bones: { Head: { getWorldPosition: (v) => v.copy(walker.feet).setY(walker.feet.y + 1.66) } } } },
   step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) tick(dt); },
+  /** 只推演不画（测试用）：n 帧，最后一帧才画。 */
+  dry: false,
+  run(dt = 1 / 60, n = 1) { lab.dry = true; try { for (let i = 0; i < n - 1; i++) tick(dt); } finally { lab.dry = false; } tick(dt); },
   sound,
   /** One frame, and the sound of it worked out before the next (films with sound). */
   async stepSound(dt = 1 / 60) { tick(dt); await sound.advance(dt); },
@@ -809,9 +854,9 @@ if (!capture) {
       title: '操作',
       text: `<div class="keys">${(device === 'pad' ? (duel
         ? [[G('ls'), '移动'], [G('rs'), '瞄准'], [G('south'), '跳跃，空中可再跳'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, '雷诀'], [`${G('r1')} held`, '火诀，按得越久越大'], [G('l2'), '护身'], [G('west'), '石壁'], [G('north'), '天雷'], [`${G('l1')} held`, '玄冰'], [G('r3'), '切换视角'], [G('start'), '暂停']]
-        : [[G('ls'), '移动'], [G('rs'), '看'], [G('l3'), '疾奔'], [G('south'), '跳跃'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), '施法；按住蓄力'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, '换法诀'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, '开天剑：时间停住，拖出一道线，松开就斩'], [G('l2'), '开天剑：取消'], ...(gather ? [[`${G('r2')} held, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, '大日：看向哪里，松开就掷出']] : [])] : []), [`${G('north')}, held`, '重置山野'], [G('r3'), '切换视角'], [G('start'), '暂停']])
+        : [[G('ls'), '移动'], [G('rs'), '看'], [G('l3'), '疾奔'], [G('south'), '跳跃'], [G('east'), `Dash; upward with ${G('south')} held`], [G('r2'), '施法；按住蓄力'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, '换法诀'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], [`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`], [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, '一剑破光阴：时间停住，拖出一道线，松开就斩'], [G('l2'), '一剑破光阴：取消'], ...(gather ? [[`${G('r2')} held, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${G('r2')} held, the eleventh spell`, '大日：看向哪里，松开就掷出']] : [])] : []), [`${G('north')}, held`, '重置山野'], [G('r3'), '切换视角'], [G('start'), '暂停']])
         : duel ? [['W A S D', '移动'], ['空格', '跳跃，空中可再跳'], ['Shift', '冲刺；配合空格向上'], ['左键点按', '雷诀'], ['左键按住', '火诀，按得越久越大'], ['右键', '护身'], ['F', '石壁'], ['Q 或滚轮', '天雷'], ['按住 E', '玄冰'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '声音开关']]
-        : [['W A S D', '移动'], ['Shift', '冲刺；配合空格向上，按住则疾奔'], ['空格', '跳跃'], ['左键', '施法；按住蓄力'], [`${keysSaid()}, or the wheel`, '换法诀'], ['Tab', '法诀秘册：点一下取一道法诀；再按 Tab 合上'], ['取了一道没有键位的法诀', '键位轮会问放在哪个键：点一个'], ['秘册里按住右键', '键位轮：指着法诀，拨向一个键，松开就放上去'], [`${keysSaid()}, in the book`, '把指着的法诀立刻放到这个键上'], ['秘册里滚轮', '翻页'], ...(COLOSSUS ? [['第十一道：按住再松开', '法天象地：巨人往法阵处劈下']] : []), [`${keyOf('cleave')}: click, then drag`, '开天剑：时间停住，拖出一道线，松开就斩'], ['右键', '开天剑：取消'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${keyOf('zenith')}: hold`, '大日：看向哪里，松开就掷出']] : [])] : []), ['R', '重置山野'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '声音开关'], ['H', '隐藏底部操作提示']]).map(([a, b]) => key(a, b)).join('')}</div>`,
+        : [['W A S D', '移动'], ['Shift', '冲刺；配合空格向上，按住则疾奔'], ['空格', '跳跃'], ['左键', '施法；按住蓄力'], [`${keysSaid()}, or the wheel`, '换法诀'], ['Tab', '法诀秘册：点一下取一道法诀；再按 Tab 合上'], ['取了一道没有键位的法诀', '键位轮会问放在哪个键：点一个'], ['秘册里按住右键', '键位轮：指着法诀，拨向一个键，松开就放上去'], [`${keysSaid()}, in the book`, '把指着的法诀立刻放到这个键上'], ['秘册里滚轮', '翻页'], ...(COLOSSUS ? [['第十一道：按住再松开', '法天象地：巨人往法阵处劈下']] : []), [`${keyOf('cleave')}: click, then drag`, '一剑破光阴：时间停住，拖出一道线，松开就斩'], ['右键', '一剑破光阴：取消'], ...(gather ? [[`${keyOf('gather')}: hold, facing the sun`, '移山：松开就砸下'], ...(zenith ? [[`${keyOf('zenith')}: hold`, '大日：看向哪里，松开就掷出']] : [])] : []), ['R', '重置山野'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '声音开关'], ['H', '隐藏底部操作提示']]).map(([a, b]) => key(a, b)).join('')}</div>`,
       lines: [BACK],
     }),
     settings: () => ({

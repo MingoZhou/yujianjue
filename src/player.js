@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 
 const EYE = 1.66, WALK = 4.2, RUN = 6.6;
+// 御剑飞行：常速、疾飞（米/秒），离草地中心多远、多高为限
+const FLY = 15, FLY_FAST = 38, FLY_EDGE = 320, FLY_TOP = 420;
 /** How far the eye's rise and fall has gone per metre walked (radians): one dip, and so one step heard, every 1.85 m. */
 export const BOB = 3.4;
 
@@ -20,6 +22,14 @@ export class Walker {
     this.kit = null; this.hang = false; this.asked = 0; this.spare = 0; this.steps = 0;
     // Held in the air by a spell (zenith.js): their feet are at this height, and they neither jump nor fall. null: not held.
     this.aloft = null;
+    // 御剑诀：御剑飞行。flying：在剑上；landing：收剑落地途中；roll：转弯时的侧倾；ride：0 在地上，1 在剑上（过渡用）
+    this.flying = false; this.landing = false; this.roll = 0; this.ride = 0; this.flySpeed = 0;
+  }
+
+  /** 起剑或收剑。 */
+  fly(on) {
+    if (on && !this.flying) { this.flying = true; this.landing = false; this.grounded = false; this.aloft = null; this.vel.y = Math.max(this.vel.y, 7); }
+    else if (!on && this.flying) { this.flying = false; this.landing = true; }
   }
 
   /** Carried so far over the ground by something other than his own feet (a gust): in short steps, kept out of trunks, stones and what is built at each, and inside the meadow. */
@@ -43,6 +53,9 @@ export class Walker {
     this.yaw -= inp.look.x;
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.look.y, -1.35, 1.35);
     this.turned.set(inp.look.x, inp.look.y);
+    this.ride += ((this.flying ? 1 : 0) - this.ride) * Math.min(1, dt * 3);
+    if (this.flying || this.landing) { this.soar(dt, inp); return; }
+    this.roll *= 1 - Math.min(1, dt * 6);
     // where they mean to go
     const top = inp.sprint ? RUN : WALK, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const wx = (inp.move.y * sy - inp.move.x * cy) * top, wz = (inp.move.y * cy + inp.move.x * sy) * top;
@@ -92,16 +105,54 @@ export class Walker {
     if (this.grounded) this.stride += this.speed * dt;
   }
 
+  /** 御剑飞行：往看着的方向飞，空格升、C 降、Shift 疾飞；有惯性，转弯时侧倾；低处才会被树和房子挡住。 */
+  soar(dt, inp) {
+    const w = this.world, f = this.feet, g0 = (w.walk ?? w.ground)(f.x, f.z, f.y);
+    const top = inp.sprint ? FLY_FAST : FLY, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const up = (inp.jumpHeld ? 1 : 0) - (inp.down ? 1 : 0);
+    let tx = (inp.move.y * sy * cp - inp.move.x * cy) * top, tz = (inp.move.y * cy * cp + inp.move.x * sy) * top, ty = -inp.move.y * sp * top + up * top * 0.6;
+    if (this.landing) { ty = Math.min(ty, -Math.min(45, 11 + 0.25 * Math.max(0, f.y - g0 - 20))); tx *= 0.6; tz *= 0.6; }
+    // (悬停时轻轻地浮动)
+    if (!inp.move.x && !inp.move.y && !up && !this.landing) ty += Math.sin(performance.now() / 700) * 0.25;
+    const k = 1 - Math.exp(-dt * (inp.sprint ? 1.6 : 2.4));
+    this.vel.x += (tx - this.vel.x) * k; this.vel.y += (ty - this.vel.y) * k; this.vel.z += (tz - this.vel.z) * k;
+    f.x += this.vel.x * dt; f.y += this.vel.y * dt; f.z += this.vel.z * dt;
+    // (低空才会撞上树干、石头和房子)
+    if (f.y - g0 < 14) {
+      for (const c of w.colliders) {
+        if (c.tree?.down) continue;
+        const dx = f.x - c.x, dz = f.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.32;
+        if (d < min && d > 1e-4) { f.x = c.x + (dx / d) * min; f.z = c.z + (dz / d) * min; }
+      }
+      w.blockers?.(f);
+    }
+    // 天地之限：远到一定程度就被轻轻推回来
+    { const dx = f.x - w.home[0], dz = f.z - w.home[1], d = Math.hypot(dx, dz); if (d > FLY_EDGE) { f.x = w.home[0] + (dx / d) * FLY_EDGE; f.z = w.home[1] + (dz / d) * FLY_EDGE; this.vel.x *= 0.9; this.vel.z *= 0.9; } }
+    if (f.y > FLY_TOP) { f.y = FLY_TOP; this.vel.y = Math.min(0, this.vel.y); }
+    const g = (w.walk ?? w.ground)(f.x, f.z, f.y), floor = Math.max(g, (w.water ?? -1e9) + 0.15);
+    if (f.y < floor + 0.4) {
+      if (this.landing) { f.y = g; this.landing = false; this.grounded = true; this.landed = Math.min(1, -this.vel.y / 14); this.vel.y = 0; this.air = 0; }
+      else { f.y = floor + 0.4; this.vel.y = Math.max(0, this.vel.y); }
+    }
+    this.air += dt;
+    // 转弯时侧倾，横移时也倾一点
+    const want = THREE.MathUtils.clamp(-this.turned.x / Math.max(dt, 1e-3) * 0.05 - inp.move.x * 0.12, -0.45, 0.45) * (this.landing ? 0.3 : 1);
+    this.roll += (want - this.roll) * Math.min(1, dt * 4);
+    this.flySpeed = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
+    this.speed = 0;
+  }
+
   /** Puts the eye where theirs is. */
   look(camera) {
     const f = this.feet, s = Math.min(1, this.speed / WALK);
     const bob = Math.sin(this.stride * BOB) * 0.028 * s, sway = Math.cos(this.stride * BOB * 0.5) * 0.016 * s;
     camera.position.set(f.x + Math.cos(this.yaw) * sway, f.y + EYE + bob - 0.09 * this.landed, f.z - Math.sin(this.yaw) * sway);
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(-this.pitch, this.yaw + Math.PI, 0);
+    camera.rotation.set(-this.pitch, this.yaw + Math.PI, this.roll);
   }
 
   place(x, z, yaw) {
+    this.flying = this.landing = false; this.roll = 0;
     this.feet.set(x, this.world.ground(x, z), z);
     this.vel.set(0, 0, 0); this.yaw = yaw; this.grounded = true; this.speed = 0;
   }

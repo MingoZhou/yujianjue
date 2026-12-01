@@ -256,7 +256,7 @@ export function createTwister({ air, world, fx, fire, ruin, scene }) {
       tree.shake = Math.max(tree.shake ?? 0, near * 1.2 > 1 ? 1 : near * 1.2); world.treeChanged(tree);
       if (tree.burnt > 0.8) continue;
       const m = 70 * near * near * dt;
-      for (let q = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0); q > 0; q--) { const [x, y, z, r] = pick(tree.clumps); fx.spawn({ kind: 4, x: x + rnd(r), y: y + rnd(r * 0.6), z: z + rnd(r), vx: rnd(2), vy: 1 + 2 * Math.random(), vz: rnd(2), life: 3 + Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : [0.3 + 0.3 * Math.random(), 0.62, 0.12], rot: Math.random() * 6.283, spin: rnd(9) }); }
+      for (let q = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0); q > 0; q--) { const [x, y, z, r] = pick(tree.clumps); fx.spawn({ kind: 4, x: x + rnd(r), y: y + rnd(r * 0.6), z: z + rnd(r), vx: rnd(2), vy: 1 + 2 * Math.random(), vz: rnd(2), life: 3 + Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : (tree.petal ? [1, 0.62 + 0.18 * Math.random(), 0.76] : [0.3 + 0.3 * Math.random(), 0.62, 0.12]), rot: Math.random() * 6.283, spin: rnd(9) }); }
       if (fireLevel > 0.5 && d < 7.5) { tree.frost = 0; fire.kindle(tree); }
     }
   }

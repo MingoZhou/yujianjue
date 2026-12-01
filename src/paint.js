@@ -16,7 +16,7 @@ const DAB_VERTEX = /* glsl */ `
   vec3 transformed = partAt(part, offset);
   float dSeed = fract(dabB.y);
   // what has happened to its tree: as it burns its leaves go, the outermost first and not all together
-  vec4 dTree = texture2D(tTrees, vec2((tree + 0.5) / 64.0, 0.5));
+  vec4 dTree = texture2D(tTrees, vec2((tree + 0.5) / 128.0, 0.5));
   float dOwn = clamp(dTree.r * 2.0 - dSeed, 0.0, 1.0), dGone = smoothstep(0.35, 1.0, dOwn);
   vTree = dTree;
   // (stripped by wind, or shaken off as it fell: each leaf goes in its own time)
@@ -127,7 +127,7 @@ export function createPaint(air) {
       : 'attribute vec3 tint; attribute vec4 kind; attribute float tree; attribute float part; flat varying vec4 vTree; varying vec3 vRest; varying vec3 vNw; varying vec3 vTint; flat varying vec4 vKind; varying vec3 vWorld;',
     vertex: moved
       ? '#include <begin_vertex>\n  vRest = position; vTint = tint; vKind = kind; vTree = vec4(0.0);\n#ifdef USE_INSTANCING\n  vWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\n#else\n  vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * normal);\n#endif\n'
-      : '#include <begin_vertex>\n  transformed = partAt(part, transformed); vRest = position; vNw = partTurn(part, normalize(mat3(modelMatrix) * normal)); vTint = tint; vKind = kind; vWorld = transformed; vTree = texture2D(tTrees, vec2((tree + 0.5) / 64.0, 0.5));',
+      : '#include <begin_vertex>\n  transformed = partAt(part, transformed); vRest = position; vNw = partTurn(part, normalize(mat3(modelMatrix) * normal)); vTint = tint; vKind = kind; vWorld = transformed; vTree = texture2D(tTrees, vec2((tree + 0.5) / 128.0, 0.5));',
     fragmentPars: CELLS + (moved ? 'uniform float uCrack; ' : '') + 'varying vec3 vRest; varying vec3 vNw; varying vec3 vTint; flat varying vec4 vKind; flat varying vec4 vTree; varying vec3 vWorld;',
     fragment: /* glsl */ `
   // kind.x: 0 bark, 1 rock. kind.y: how big its planes are. kind.z: its own seed. kind.w: how much moss.

@@ -128,7 +128,7 @@ export function createHole({ air, world, fx, fire, ruin, scene }) {
       const near = 1 - d / 34;
       tree.shake = Math.max(tree.shake ?? 0, 0.75 * strength * near); world.treeChanged(tree);
       const m = 34 * strength * near * dt;
-      for (let q = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0); q > 0; q--) { const [x, y, z, r] = pick(tree.clumps); fx.spawn({ kind: 4, x: x + rnd(r), y: y + rnd(r * 0.6), z: z + rnd(r), vx: rnd(1.5), vy: 1 + 2 * Math.random(), vz: rnd(1.5), life: 2.6 + Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : [0.3 + 0.3 * Math.random(), 0.62, 0.12], rot: Math.random() * 6.283, spin: rnd(9) }); }
+      for (let q = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0); q > 0; q--) { const [x, y, z, r] = pick(tree.clumps); fx.spawn({ kind: 4, x: x + rnd(r), y: y + rnd(r * 0.6), z: z + rnd(r), vx: rnd(1.5), vy: 1 + 2 * Math.random(), vz: rnd(1.5), life: 2.6 + Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : (tree.petal ? [1, 0.62 + 0.18 * Math.random(), 0.76] : [0.3 + 0.3 * Math.random(), 0.62, 0.12]), rot: Math.random() * 6.283, spin: rnd(9) }); }
     }
     for (const [x, z] of fire.drain(G.x, G.z, 26, 0.7 * strength, dt)) {
       const y = world.ground(x, z);

@@ -313,7 +313,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
     const n = Math.max(1, t.clumps.length);
     t.x = sx / n; t.z = sz / n; t.y = sy / n - t.h * 0.6;
   };
-  const leafOf = (t) => (t.kind === 'pine' ? [0.1, 0.32 + 0.1 * Math.random(), 0.2] : [0.3 + 0.3 * Math.random(), 0.62, 0.12]);
+  const leafOf = (t) => (t.kind === 'pine' ? [0.1, 0.32 + 0.1 * Math.random(), 0.2] : t.petal ? [1, 0.62 + 0.18 * Math.random(), 0.76] : t.kind === 'bamboo' ? [0.25 + 0.2 * Math.random(), 0.55, 0.16] : [0.3 + 0.3 * Math.random(), 0.62, 0.12]);
   /** Leaves come off it: so many, from its boughs, going so (vx, vy, vz in the meadow's measures) and scattering. */
   const shed = (g, n, vx = 0, vy = 0, vz = 0, scatter = 2) => {
     const t = g.tree;
@@ -1487,7 +1487,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn, slowCard =
     gust(x, z, dx, dz, wide, power) {
       wake();
       rouse(x, -z, null, wide + 3);
-      for (const g of groves) if (g.state === 'stand' && power >= (g.tree.kind === 'pine' ? 0.5 : 0.8) && Math.hypot(g.x0 - x, g.z0 - z) < wide * 0.7 + 1) fall(g, dx, -dz);
+      for (const g of groves) if (g.state === 'stand' && power >= (g.tree.kind === 'tree' ? 0.8 : 0.5) && Math.hypot(g.x0 - x, g.z0 - z) < wide * 0.7 + 1) fall(g, dx, -dz);
     },
     /**
      * Gather's landing: a wall of air goes out from p over the ground and breaks what it meets. Where its front has

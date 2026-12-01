@@ -93,6 +93,8 @@
       #cam-tip { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 41; font: 22px "Noto Serif SC","Songti SC",serif; color: #fff3d6; text-shadow: 0 2px 8px #000; text-align: center; pointer-events: none; }
       @media (max-width: 760px) { #cam { width: 200px; height: 150px; } }
       #hint .pb, #lobby .foot .pb { font-size: 0.92em; }
+      .fly-note { position: fixed; left: 50%; top: 9vh; transform: translate(-50%, -6px); z-index: 30; pointer-events: none; padding: 0.5em 1.3em; border-radius: 999px; background: rgba(12, 18, 30, 0.42); color: #f4e2b4; font: 15px/1.4 'Ma Shan Zheng', 'STKaiti', 'KaiTi', serif; letter-spacing: 0.12em; opacity: 0; transition: opacity 0.4s, transform 0.4s; }
+      .fly-note.on { opacity: 1; transform: translate(-50%, 0); }
       /* (while the title is up, nothing of a duel is written over the meadow; behind any page but the first it is out of focus) */
       /* the rule set's name under the round: only with ?dev */
       body:not(.dev) #duel .round em { display: none; }
@@ -360,7 +362,7 @@
     <div id="cut-tip" hidden>拖动划线，松开即斩</div>
     <div id="cam" hidden><video id="cam-video" playsinline muted></video><canvas id="cam-overlay" width="480" height="360"></canvas><div class="bar"><span id="cam-stat">加载手势模型…</span><button id="cam-calib" type="button">重新标定</button></div><div class="prog"><i id="cam-prog"></i></div></div>
     <div id="cam-tip" hidden></div>
-    <div id="hint">WASD 移动 &middot; Shift 冲刺，按住疾奔 &middot; 空格 跳跃 &middot; 左键 施法，按住蓄力 &middot; <b>G 开启手势御剑</b><br>1–9 或滚轮 换法诀 &middot; Tab 打开法诀秘册 &middot; V 切换视角 &middot; P 暂停 &middot; H 隐藏此行</div>
+    <div id="hint">WASD 移动 &middot; Shift 冲刺，按住疾奔 &middot; 空格 跳跃 &middot; 左键 施法，按住蓄力 &middot; <b>G 手势御剑</b> &middot; <b>F 御剑飞行</b><br>1–0 或滚轮 换法诀 &middot; Tab 打开法诀秘册 &middot; V 切换视角 &middot; P 暂停 &middot; H 隐藏此行</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -51,8 +51,10 @@ export class Input {
       move: { x, y },
       walk: this.walkToggle !== (k.has('AltLeft') || k.has('AltRight')),
       sprint: k.has('ShiftLeft') || k.has('ShiftRight'),
-      strafe: (this.mouse.right && document.pointerLockElement === this.el) || k.has('KeyF'),
+      strafe: (this.mouse.right && document.pointerLockElement === this.el),
       jump: this.pressed.has('Space'), jumpHeld: k.has('Space'),
+      // 御剑诀：F 起剑飞行/落地；飞行中空格上升、C 下降、Shift 疾飞
+      fly: this.pressed.has('KeyF'), down: k.has('KeyC'),
       // (the sandbox: Shift pressed is a dash, and held on is a sprint; a duel reads its own keys)
       dash: this.pressed.has('ShiftLeft') || this.pressed.has('ShiftRight'), resetHold: 0,
       look: { x: this.mouse.x * this.sensitivity, y: this.mouse.y * this.sensitivity },

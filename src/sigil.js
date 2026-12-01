@@ -26,7 +26,7 @@ float sigil(vec2 c, float sides, float turn, float written, float px) {
   I += sgLine(abs(fract(ta) - 0.5) / 96.0 * 6.2832 * r, 0.004, px) * step(0.908, r) * step(r, 0.927 + 0.022 * step(mod(floor(ta), 8.0), 0.5));
   // a band of runes
   float k1 = (a + turn) / 6.2832 * 22.0;
-  I += sgGlyph(floor(k1) * 5.0 + 3.0, vec2(fract(k1) * 1.16 - 0.08, (r - 0.757) / 0.13));
+  I += sgGlyph(8.0 + mod(floor(k1) * 5.0 + 3.0, 24.0), vec2(fract(k1) * 1.16 - 0.08, (r - 0.757) / 0.13));
   I += sgLine(abs(r - 0.742), 0.006, px);
   // a broken ring
   I += sgLine(abs(r - 0.705), 0.005, px) * step(0.36, fract((a - turn * 0.6) / 6.2832 * 30.0));
@@ -42,17 +42,22 @@ float sigil(vec2 c, float sides, float turn, float written, float px) {
     rose = min(rose, abs(length(p - vec2(0.33, 0.0)) - 0.33));
   }
   if (sides < 3.5) star = abs(r * cos(al) - 0.66 * cos(seg * 0.5));
-  I += sgLine(star, 0.005, px) * clear * 0.9 + sgLine(rose, 0.004, px) * clear * step(0.37, r) * 0.55;
+  // 御剑诀：不画星形与花瓣，画一圈八卦（三爻沿着圆周排开），转得慢
+  float kb = (a + turn * 0.25) / 6.2832 * 8.0;
+  I += sgGlyph(mod(floor(kb), 8.0), vec2(fract(kb) * 1.5 - 0.25, (r - 0.43) / 0.17)) * clear;
   // a roundel at each corner, with its rune
   vec2 q = r * vec2(cos(al), sin(al)) - vec2(0.66, 0.0);
-  I += sgLine(abs(dR - 0.088), 0.006, px) + sgGlyph(f * 7.0 + 11.0, vec2(q.y, q.x) / 0.125 + 0.5) * step(dR, 0.08);
+  I += sgLine(abs(dR - 0.088), 0.006, px) + sgGlyph(8.0 + mod(f, 5.0), vec2(q.y, q.x) / 0.125 + 0.5) * step(dR, 0.08);
   // within: two rings, a smaller band of runes going the other way, a small figure, and the heart
   I += sgLine(abs(r - 0.36), 0.007, px) + sgLine(abs(r - 0.335), 0.004, px) + sgLine(abs(r - 0.225), 0.005, px);
   float k2 = (a - turn * 1.3) / 6.2832 * 12.0;
-  I += sgGlyph(floor(k2) * 3.0 + 17.0, vec2(fract(k2) * 1.2 - 0.1, (r - 0.238) / 0.088));
-  float a3 = a + turn * 1.1 + seg * 0.5; a3 -= floor(a3 / seg + 0.5) * seg;
-  I += sgLine(abs(r * cos(a3) - 0.2 * cos(seg * 0.5)), 0.005, px) * step(r, 0.205);
-  I += (1.0 - smoothstep(0.035, 0.05, r)) * 1.5 + sgLine(abs(r - 0.085), 0.004, px);
+  I += sgGlyph(8.0 + mod(floor(k2) * 3.0 + 17.0, 24.0), vec2(fract(k2) * 1.2 - 0.1, (r - 0.238) / 0.088));
+  // 正中一个太极：阴阳两半，各含一点，转着
+  { float tr = 0.19, ca = cos(turn * 1.1), sa = sin(turn * 1.1); vec2 p = vec2(ca * c.x - sa * c.y, sa * c.x + ca * c.y);
+    float up = length(p - vec2(0.0, tr * 0.5)), dn = length(p + vec2(0.0, tr * 0.5));
+    float yang = (p.x > 0.0 ? 1.0 : 0.0); yang = up < tr * 0.5 ? 1.0 : dn < tr * 0.5 ? 0.0 : yang;
+    yang = up < tr * 0.14 ? 0.0 : dn < tr * 0.14 ? 1.0 : yang;
+    I += step(r, tr) * (0.25 + 0.9 * yang) + sgLine(abs(r - tr), 0.006, px); }
   // written: the rim first, then the runes and the figure, then what is within; each drawn round by a bright point
   float zone = r > 0.89 ? 0.0 : r > 0.69 ? 1.0 : r > 0.345 ? 2.0 : 3.0, pz = clamp(written * 4.6 - zone, 0.0, 1.0), af = fract(a / 6.2832 + 0.27 * zone + 0.5);
   return I * (step(af, pz) + (1.0 - step(1.0, pz)) * step(0.001, pz) * exp(-(af - pz) * (af - pz) * 1600.0) * 2.5);

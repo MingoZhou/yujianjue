@@ -16,7 +16,7 @@ function build({ air, atlas }) {
   const U = air.uniforms;
   const own = {
     uSunV: { value: V(0, 1, 0) }, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uNow: U.uNow, uShade: { value: 1 },
-    uGlow: { value: new THREE.Color('#58d8ff') }, uHeart: { value: V(0, 0, -1) }, uPower: { value: 1 },
+    uGlow: { value: new THREE.Color('#58d8ff') }, uHeart: { value: V(0, 0, -1) }, uPower: { value: 1 }, tRunes: { value: atlas },
   };
   const rig = new THREE.Group();
 
@@ -49,17 +49,20 @@ function build({ air, atlas }) {
     g.deleteAttribute('uv');
     parts.push(g.index ? g.toNonIndexed() : g);
   };
-  // 御剑诀：法杖换成仙剑。剑身菱形截面、云头剑格、缠绳剑柄、环首，剑穗挂在 charm 上随风摆动。
+  // 御剑诀：法杖换成仙剑（七星剑）。剑身六棱截面、中脊起线、两刃开锋，近剑格处竖刻「敕令天雷」，其上嵌北斗七星金点；
+  // 剑格是一朵如意云头，两端卷起，正中嵌玉；缠丝剑柄，金箍；剑首又是一朵小如意，下挂红穗。
   // (y 轴为剑的方向：剑尖在上；剑柄在 GRIP 处，与原法杖握点相同，剑光所在的 HEART 落在剑身上段)
-  const GOLD = '#d8ac4a', STEEL = '#d6d2c8';
+  const GOLD = '#d9ae4e', STEEL = '#d0d3d2';
+  const y0 = -0.43, y1 = 0.41, BW = 0.0195, Tk = 0.0048;
+  let bladeG;
   { // 剑身 —— kind 5（精钢），coil = (横向 -1..1, 0, 沿剑长 m)
-    const y0 = -0.43, y1 = 0.39, N = 40, W = 0.019, Tk = 0.0042, pos = [], co = [];
-    const wAt = (u) => (u < 0.86 ? W * (1 - 0.12 * u) : W * 0.9 * Math.sqrt(Math.max(0, (1 - u) / 0.14)));
-    const ring = (u) => { const y = y0 + (y1 - y0) * u, w = wAt(u), t = Tk * Math.max(0.15, w / W); return [[w, y, 0, 1], [0, y, t, 0], [-w, y, 0, -1], [0, y, -t, 0]]; };
+    const N = 48, pos = [], co = [];
+    const wAt = (u) => (u < 0.84 ? BW * (1 - 0.2 * u) : BW * 0.832 * Math.pow(Math.max(0, (1 - u) / 0.16), 0.7));
+    const ring = (u) => { const y = y0 + (y1 - y0) * u, w = wAt(u), t = Tk * Math.max(0.2, w / BW); return [[w, y, 0, 1], [0.62 * w, y, 0.8 * t, 0.62], [0, y, t, 0], [-0.62 * w, y, 0.8 * t, -0.62], [-w, y, 0, -1], [-0.62 * w, y, -0.8 * t, -0.62], [0, y, -t, 0], [0.62 * w, y, -0.8 * t, 0.62]]; };
     for (let i = 0; i < N; i++) {
       const a = ring(i / N), b = ring((i + 1) / N);
-      for (let k = 0; k < 4; k++) {
-        const k2 = (k + 1) % 4, quad = [a[k], b[k], b[k2], a[k], b[k2], a[k2]];
+      for (let k = 0; k < 8; k++) {
+        const k2 = (k + 1) % 8, quad = [a[k], b[k], b[k2], a[k], b[k2], a[k2]];
         for (const q of quad) { pos.push(q[0], q[1], q[2]); co.push(q[3], 0, q[1] - y0); }
       }
     }
@@ -67,22 +70,28 @@ function build({ air, atlas }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('coil', new THREE.Float32BufferAttribute(co, 3));
     g.computeVertexNormals();
+    bladeG = g.clone();
     add(g, STEEL, 5);
   }
-  // 剑格：中间一块，两翼向上卷起成云头，镶一粒玉
-  add(new THREE.BoxGeometry(0.075, 0.022, 0.026).translate(0, -0.442, 0), GOLD, 2);
-  for (const e of [-1, 1]) {
-    add(new THREE.TorusGeometry(0.016, 0.0055, 8, 16, Math.PI * 1.25).rotateZ(e > 0 ? -0.5 : Math.PI + 0.5).translate(e * 0.043, -0.436, 0), GOLD, 2);
-    add(new THREE.SphereGeometry(0.0065, 8, 6).translate(e * 0.056, -0.428, 0), GOLD, 2);
-  }
-  add(new THREE.SphereGeometry(0.0085, 10, 8).scale(1, 1, 0.6).translate(0, -0.442, 0.012), '#5fd0a0', 2);
-  add(new THREE.SphereGeometry(0.0085, 10, 8).scale(1, 1, 0.6).translate(0, -0.442, -0.012), '#5fd0a0', 2);
-  // 剑柄：缠绳
-  const GRIP0 = [V(0, -0.455, 0), V(0, -0.56, 0), V(0, -0.65, 0)];
-  add(coil(roll(GRIP0, (t) => 0.0125 + 0.0012 * Math.sin(t * Math.PI), { around: 12, every: 0.01 }), GRIP0), '#1f2a3d', 1);
-  // 剑首：一圈金环
-  add(new THREE.TorusGeometry(0.016, 0.0045, 8, 20).translate(0, -0.672, 0), GOLD, 2);
-  add(new THREE.CylinderGeometry(0.014, 0.012, 0.012, 12).translate(0, -0.652, 0), GOLD, 2);
+  // 如意云头：右半边的轮廓（下沿、卷云、上沿），镜像成整朵，挤出成片，边上倒角
+  const ruyi = (sx, sy, depth) => {
+    const R = [[0, -0.02], [0.012, -0.018], [0.024, -0.0145], [0.035, -0.0095], [0.044, -0.0035]];
+    for (let k = 0; k <= 14; k++) { const th = -1.2 + (k / 14) * 4.6, r = 0.0125 - 0.006 * (k / 14); R.push([0.05 + Math.cos(th) * r, 0.008 + Math.sin(th) * r]); }
+    R.push([0.04, 0.0125], [0.028, 0.0105], [0.017, 0.013], [0.007, 0.018], [0, 0.0205]);
+    const pts = [...R.map(([x, y]) => new THREE.Vector2(x * sx, y * sy)), ...R.slice(1, -1).reverse().map(([x, y]) => new THREE.Vector2(-x * sx, y * sy))];
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.0018, bevelSegments: 2, curveSegments: 4 });
+    return g.translate(0, 0, -depth / 2);
+  };
+  add(ruyi(1.2, 1.1, 0.02).translate(0, -0.447, 0), GOLD, 2);
+  for (const e of [-1, 1]) add(new THREE.SphereGeometry(0.0075, 12, 8).scale(1, 1.25, 0.45).translate(0, -0.444, e * 0.0125), '#4fc79a', 2);
+  // 剑柄：缠丝，两头金箍
+  add(new THREE.CylinderGeometry(0.0155, 0.0145, 0.012, 16).translate(0, -0.472, 0), GOLD, 2);
+  const GRIP0 = [V(0, -0.478, 0), V(0, -0.56, 0), V(0, -0.638, 0)];
+  add(coil(roll(GRIP0, (t) => 0.0118 + 0.0014 * Math.sin(t * Math.PI), { around: 12, every: 0.01 }), GRIP0), '#1a2233', 1);
+  add(new THREE.CylinderGeometry(0.0138, 0.015, 0.012, 16).translate(0, -0.644, 0), GOLD, 2);
+  // 剑首：一朵小如意，下面一只小环挂剑穗
+  add(ruyi(0.55, 0.62, 0.016).rotateZ(Math.PI).translate(0, -0.662, 0), GOLD, 2);
+  add(new THREE.TorusGeometry(0.006, 0.0018, 6, 14).rotateY(Math.PI / 2).translate(0, -0.681, 0), GOLD, 2);
   const woodMaterial = new THREE.ShaderMaterial({
     uniforms: own,
     vertexShader: /* glsl */ `
@@ -90,7 +99,7 @@ function build({ air, atlas }) {
       void main() { vRest = position; vN = normalize(normalMatrix * normal); vTint = tint; vKind = kind; vCoil = coil; vec4 mv = modelViewMatrix * vec4(position, 1.0); vView = mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: CELLS + /* glsl */ `
       varying vec3 vRest; varying vec3 vN; varying vec3 vTint; varying float vKind; varying vec3 vView; varying vec3 vCoil;
-      uniform vec3 uSunV; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGlow; uniform vec3 uHeart; uniform float uShade; uniform float uPower; uniform float uNow;
+      uniform vec3 uSunV; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGlow; uniform vec3 uHeart; uniform float uShade; uniform float uPower; uniform float uNow; uniform sampler2D tRunes;
       float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
       void main() {
         vec3 N = normalize(vN), alb = vTint, lit = vec3(0.0);
@@ -131,16 +140,28 @@ function build({ air, atlas }) {
           alb *= 0.72 + 0.4 * smoothstep(-0.3, 0.5, sin(a * 18.0));
           spec = 1.0;
         } else if (vKind > 4.5) {
-          // 精钢剑身：冷白微蓝，中脊一线剑光随施法颜色流动，越近剑尖越亮
-          float across = abs(vCoil.x), u = vCoil.z;
-          alb = vTint * (0.5 + 0.5 * smoothstep(0.55, 0.95, across)) * (0.9 + 0.1 * sin(vRest.y * 140.0 + across * 9.0));
-          spec = 1.5;
-          float ridge = 1.0 - smoothstep(0.0, 0.16, across);
-          float flow = pow(0.5 + 0.5 * sin(u * 24.0 - uNow * 5.0), 6.0);
-          lit = uGlow * uPower * (ridge * (0.15 + 0.6 * flow) * (0.3 + 0.7 * smoothstep(0.1, 0.8, u)) + 0.02);
-          // 刃口一线高光
-          lit += vec3(1.0) * smoothstep(0.9, 1.0, across) * 0.35 * uShade;
-          lit += uGlow * uPower * 0.35 * (1.0 - smoothstep(0.0, 0.05, across));
+          // 精钢剑身：两刃开锋处更亮，中脊一线剑光随施法颜色流动；近剑格竖刻四字，其上嵌北斗七星
+          float across = abs(vCoil.x), u = vCoil.z, edge = smoothstep(0.6, 0.66, across);
+          alb = vTint * mix(0.62 + 0.12 * sin(vRest.y * 210.0 + across * 3.0), 1.05, edge);
+          spec = mix(1.3, 2.2, edge);
+          float ridge = 1.0 - smoothstep(0.0, 0.08, across);
+          float flow = pow(0.5 + 0.5 * sin(u * 22.0 - uNow * 5.0), 6.0);
+          lit = uGlow * uPower * (ridge * (0.12 + 0.5 * flow) * (0.3 + 0.7 * smoothstep(0.1, 0.8, u)) + 0.015);
+          lit += vec3(1.0) * smoothstep(0.93, 1.0, across) * 0.3 * uShade;
+          float uu = (u - 0.045) / 0.034, gi = floor(uu);
+          if (gi >= 0.0 && gi < 4.0 && across < 0.6) {
+            float id = gi < 0.5 ? 24.0 : gi < 1.5 ? 21.0 : gi < 2.5 ? 26.0 : 25.0;
+            vec2 q = vec2((vRest.z < 0.0 ? -vCoil.x : vCoil.x) / 1.25 + 0.5, fract(uu));
+            q = (q - 0.5) * 1.12 + 0.5;
+            float gch = (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) ? texture2D(tRunes, (vec2(mod(id, 8.0), 3.0 - floor(id / 8.0)) + q) / vec2(8.0, 4.0)).r : 0.0;
+            alb *= 1.0 - 0.55 * gch; lit += (uGlow * (0.5 + 0.9 * uPower) + vec3(0.25, 0.18, 0.05)) * gch * 0.8;
+          }
+          float star = 0.0;
+          for (int k = 0; k < 7; k++) {
+            float fk = float(k); vec2 sp = vec2(k == 0 ? 0.0 : k == 1 ? 0.3 : k == 2 ? 0.12 : k == 3 ? -0.18 : k == 4 ? -0.05 : k == 5 ? 0.22 : 0.36, 0.2 + fk * 0.034);
+            star = max(star, 1.0 - smoothstep(0.0018, 0.0028, length(vec2((vCoil.x - sp.x) * 0.018, u - sp.y))));
+          }
+          alb = mix(alb, vec3(0.95, 0.74, 0.32), star); spec = mix(spec, 2.4, star); lit += vec3(1.0, 0.75, 0.3) * star * (0.15 + 0.35 * uPower);
         } else if (vKind > 3.5) {
           // a leaf: lighter where it is turned to the sky
           alb *= 0.85 + 0.3 * smoothstep(0.0, 1.0, N.y * 0.5 + 0.5);
@@ -154,11 +175,24 @@ function build({ air, atlas }) {
         // the crystal's light on what is round it
         float d = distance(vView, uHeart);
         col += alb * uGlow * uPower * (1.6 / (1.0 + 900.0 * d * d)) * (0.4 + 0.6 * max(dot(N, normalize(uHeart - vView)), 0.0)) * (1.0 + spec);
+        if (vKind > 4.5 && vKind < 5.5) col = mix(col, vec3(dot(col, vec3(0.3, 0.4, 0.3))) * vec3(1.02, 1.0, 0.97), 0.55);
         gl_FragColor = vec4(col + lit * 1.6, 1.0);
       }`,
   });
   const wood = new THREE.Mesh(mergeGeometries(parts), woodMaterial);
   rig.add(wood);
+  // 剑气：剑身外一层淡淡的光，随所施法诀变色，越近剑尖越淡
+  {
+    const g = bladeG; g.scale(2.4, 1.02, 5).translate(0, 0.004, 0); g.deleteAttribute('normal');
+    const aura = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: own,
+      vertexShader: /* glsl */ `attribute vec3 coil; varying vec3 vC; void main() { vC = coil; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `varying vec3 vC; uniform vec3 uGlow; uniform float uPower; uniform float uNow;
+        void main() { float a = pow(1.0 - abs(vC.x), 2.0) * smoothstep(0.0, 0.08, vC.z) * (1.0 - smoothstep(0.62, 0.84, vC.z)) * (0.8 + 0.2 * sin(vC.z * 30.0 - uNow * 4.0));
+          gl_FragColor = vec4(uGlow * a * (0.1 + 0.22 * uPower), 1.0); }`,
+    }));
+    aura.renderOrder = 2; rig.add(aura);
+  }
 
   // --- the runes cut round it, under the head ---（仙剑上不刻西式符文）
   if (false) {
@@ -213,7 +247,7 @@ function build({ air, atlas }) {
   const chips = [0, 1, 2].map((i) => { const m = new THREE.Mesh(shard([[0, -0.012], [0.0042, -0.003], [0.0036, 0.006], [0, 0.014]]), chipMaterial); rig.add(m); return { m, r: 0.034 + 0.006 * i, sp: 0.5 + 0.17 * i, ph: i * 2.1, y: (i - 1) * 0.03 }; });
   // and a charm hangs from the curl by a cord: a bead of gold and a drop of the same crystal. It hangs as the world has down, and swings.
   const charm = new THREE.Group();
-  charm.position.set(0, -0.688, 0); // 剑穗挂在剑首环下
+  charm.position.set(0, -0.686, 0); // 剑穗挂在剑首环下
   rig.add(charm);
   {
     const bits = [], put = (g, colour, kind) => { const n = g.attributes.position.count, c = new THREE.Color(colour), tint = new Float32Array(n * 3), k = new Float32Array(n).fill(kind), co = new Float32Array(n * 3); for (let i = 0; i < n; i++) { tint.set([c.r, c.g, c.b], i * 3); co[i * 3] = 1; } g.setAttribute('tint', new THREE.BufferAttribute(tint, 3)); g.setAttribute('kind', new THREE.BufferAttribute(k, 1)); g.setAttribute('coil', new THREE.BufferAttribute(co, 3)); g.deleteAttribute('uv'); bits.push(g.index ? g.toNonIndexed() : g); };
@@ -276,6 +310,8 @@ export function createStaff({ air, atlas }) {
 
   const handOff = new THREE.Vector2();
   const REST = V(0.34, -0.02, -1.2), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
+  // 御剑飞行时剑在脚下：剑尖朝前、剑面朝天，从眼睛看过去的位置与朝向
+  const rideP = V(0, 0, 0), rideQ = new THREE.Quaternion(), rideB = new THREE.Matrix4(), rideX = V(0, 0, 0), rideY = V(0, 0, 0), rideZ = V(0, 1, 0), bank = new THREE.Quaternion(), eyeQi = new THREE.Quaternion();
   return {
     scene, camera, hand: null,
     /** The spell in the staff: its colour, how strongly it is held, how far gathered (0 to 1), and the kick of one thrown. */
@@ -310,6 +346,19 @@ export function createStaff({ air, atlas }) {
       if (this.hand) { const hx = Math.max(0, Math.min(1, this.hand.x)) - 0.5, hy = Math.max(0, Math.min(1, this.hand.y)) - 0.5; handOff.x += (hx * 0.34 - handOff.x) * Math.min(1, dt * 30); handOff.y += (-hy * 0.2 - handOff.y) * Math.min(1, dt * 30); } else { handOff.x *= 1 - Math.min(1, dt * 4); handOff.y *= 1 - Math.min(1, dt * 4); }
       rig.position.x += handOff.x; rig.position.y += handOff.y + Math.sin(t * 1.7) * 0.008;
       rig.rotation.set(-0.22 + lag.y * 0.5 + Math.sin(t * 0.9) * 0.008 + kx * 0.3 - cast.circle * 0.12, -0.25 + lag.x * 0.6, 0.62 + lag.x * 0.4 + Math.cos(walker.stride * 1.7) * 0.02 * s);
+      // 御剑：剑飞到脚下，变大，剑尖朝着前进的方向（只转偏航，不随低头抬头），转弯时随身侧倾
+      const e = walker.ride ?? 0;
+      if (e > 0.001) {
+        const E = e * e * (3 - 2 * e), sy = Math.sin(walker.yaw), cy = Math.cos(walker.yaw), k = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((eye.fov * Math.PI) / 360);
+        rideY.set(sy, 0, cy); rideX.crossVectors(rideY, rideZ);
+        rideQ.setFromRotationMatrix(rideB.makeBasis(rideX, rideY, rideZ)).premultiply(bank.setFromAxisAngle(rideY, -(walker.roll ?? 0) * 0.8 + Math.sin(t * 1.3) * 0.02));
+        eyeQi.copy(eye.quaternion).invert();
+        rideP.set(sy * 1.3, -1.2 + Math.sin(t * 1.6) * 0.02, cy * 1.3).applyQuaternion(eyeQi);
+        rideP.x *= k; rideP.y *= k;
+        rig.position.lerp(rideP, E);
+        rig.quaternion.slerp(rideQ.premultiply(eyeQi), E);
+        rig.scale.setScalar(1 + 1.1 * E);
+      } else rig.scale.setScalar(1);
       gem.rotation.y = t * 0.7; gem.position.y = HEART.y + Math.sin(t * 1.4) * 0.006;
       for (const o of chips) { const a = t * o.sp + o.ph; o.m.position.set(HEART.x + Math.cos(a) * o.r, gem.position.y + o.y + Math.sin(a * 1.7) * 0.008, Math.sin(a) * o.r); o.m.rotation.set(a * 1.3, a * 0.9, 0.4); }
       // the charm hangs straight down whatever way the staff is held, and swings after a turn of the head or a step

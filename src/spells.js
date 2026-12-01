@@ -37,16 +37,16 @@ export const SPELLS = [
   { key: 'singularity', name: '吞天诀', colour: '#a06bff', pour: false, sides: 7, says: '在一处撑开一个黑洞，附近的东西都被吸进去，合上时再全部抛出。', cast: '按住撑开，松开合上' },
   { key: 'tornado', name: '龙卷诀', colour: '#8fe0e4', pour: false, sides: 9, says: '召来一道旋风，剑指何处，它就往何处去。', cast: '按住引着它走，松开就由它去' },
   { key: 'time', name: '光阴诀', colour: '#ffd98a', pour: false, sides: 12, says: '万物停在原处，只有你还能走。倒转光阴，碎了的都会复原。', cast: '按一下定住，按住倒转，再按一下放开' },
-  { key: 'cleave', name: '开天剑', colour: '#fff1c9', pour: false, sides: 2, says: '在眼前划一道线，线过之处一分为二，连山也一样。', cast: { keys: '点一下定住时间，拖出那道线，松开就斩', pad: '按一下定住时间，按住扫出那道线，松开就斩' } },
+  { key: 'cleave', name: '一剑破光阴', colour: '#fff1c9', pour: false, sides: 2, says: '在眼前划一道线，线过之处一分为二，连山也一样。', cast: { keys: '点一下定住时间，拖出那道线，松开就斩', pad: '按一下定住时间，按住扫出那道线，松开就斩' } },
   { key: 'gather', name: '移山诀', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: '一颗暗珠升到日前，山野随它而起：石头、树木、大地。然后落下。', cast: '面向太阳按住；松开砸下' },
   { key: 'zenith', name: '大日诀', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: '剑上凝出一轮小太阳，把你带上高空，再朝你看的地方掷出。', cast: '按住升空；看向目标；松开掷出' },
-  { key: 'doom', name: '寂灭诀', colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '一句话，说得像没什么。然后天上开出一个洞，吞掉一切：山野、对手，还有你。', cast: '按一次。无法收回' },
-  { key: 'colossus', name: '法天象地', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: '一尊光写成的巨人在你身后站起，朝你面向的地方一剑劈下。', cast: '按住召出，松开劈下' },
-].filter((s) => s.key !== 'colossus' || COLOSSUS);
+  { key: 'doom', name: '寂灭诀', art: 12, colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '一句话，说得像没什么。然后天上开出一个洞，吞掉一切：山野、对手，还有你。', cast: '按一次。无法收回' },
+  { key: 'colossus', name: '法天象地', art: 13, colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: '一尊光写成的巨人在你身后站起，朝你面向的地方一剑劈下。', cast: '按住召出，松开劈下' },
+].filter((s) => (s.key !== 'colossus' || COLOSSUS) && s.key !== 'zenith'); // 御剑诀：撤下大日诀
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
-export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
+export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 /** The spells the staff carries as made, in the order of their keys. (Frost, Wind and Growth are in the book.) */
-export const AS_MADE = ['fire', 'doom', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'zenith'];
+export const AS_MADE = ['fire', 'frost', 'explosion', 'singularity', 'tornado', 'time', 'cleave', 'gather', 'doom', 'growth']; // 御剑诀：2 玄冰诀，0 回春诀
 /**
  * How many the staff carries: one to a key, which is fewer than there are spells. (`?keys=8` in the address leaves it
  * so many keys and no more, for looking into the book of spells. Not for players.)
@@ -412,7 +412,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
           const tree = world.trees[t];
           if (g.hit.has(t) || !tree.clumps.length || tree.burnt > 0.6 || Math.hypot(tree.x - g.x, tree.z - g.z) > g.wide + tree.r) continue;
           g.hit.add(t); tree.shake = 1; world.treeChanged(tree); heard?.('treeShake', { x: tree.x, z: tree.z });
-          for (let q = 0; q < 130; q++) { const [x, cy, z, r] = tree.clumps[Math.floor(Math.random() * tree.clumps.length)]; fx.spawn({ kind: 4, x: x + rnd(r), y: cy + rnd(r * 0.6), z: z + rnd(r), vx: g.dx * (8 + 10 * Math.random()) + rnd(3), vy: 1 + 3 * Math.random(), vz: g.dz * (8 + 10 * Math.random()) + rnd(3), life: 1.6 + 1.4 * Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : [0.3 + 0.3 * Math.random(), 0.62, 0.12], grav: -3.5, drag: 0.7, rot: Math.random() * 6.283, spin: rnd(9) }); }
+          for (let q = 0; q < 130; q++) { const [x, cy, z, r] = tree.clumps[Math.floor(Math.random() * tree.clumps.length)]; fx.spawn({ kind: 4, x: x + rnd(r), y: cy + rnd(r * 0.6), z: z + rnd(r), vx: g.dx * (8 + 10 * Math.random()) + rnd(3), vy: 1 + 3 * Math.random(), vz: g.dz * (8 + 10 * Math.random()) + rnd(3), life: 1.6 + 1.4 * Math.random(), size: [0.13, 0.13], colour: tree.frost > 0.5 ? [0.85, 0.94, 1] : (tree.petal ? [1, 0.62 + 0.18 * Math.random(), 0.76] : [0.3 + 0.3 * Math.random(), 0.62, 0.12]), grav: -3.5, drag: 0.7, rot: Math.random() * 6.283, spin: rnd(9) }); }
         }
         fire.fan(g.x, g.z, g.dx, g.dz, g.wide);
         ruin?.push(g.x, g.z, g.dx, g.dz, g.wide, 20 * fade, dt);
