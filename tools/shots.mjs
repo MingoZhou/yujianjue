@@ -28,7 +28,7 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu', '--enable-unsafe-webgpu'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', ...(process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--enable-unsafe-webgpu'])] });
 let failed = false;
 try {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -61,7 +61,7 @@ try {
       console.log('ms a frame:', ms.toFixed(2));
     }
     const name = flag('name', 'shot');
-    await page.screenshot({ path: join(out, `${name}.png`) });
+    await page.screenshot({ path: join(out, `${name}.png`), timeout: 300000 });
     console.log(`shot ${name}`, JSON.stringify(info));
   } catch (e) {
     failed = true;

@@ -49,43 +49,40 @@ function build({ air, atlas }) {
     g.deleteAttribute('uv');
     parts.push(g.index ? g.toNonIndexed() : g);
   };
-  const WOOD = '#9a6a40', GOLD = '#d2a23c';
-  // the shaft: not straight, thicker at its knots, flaring where the head leaves it
-  const SHAFT = [V(0.012, -1.25, 0), V(-0.008, -0.9, 0.006), V(0.01, -0.55, -0.004), V(-0.006, -0.25, 0.005), V(0, -0.02, 0)];
-  add(coil(knead(roll(SHAFT, (t) => 0.02 + 0.003 * Math.sin(t * 23) + 0.0035 * Math.sin(t * 9 + 1), { around: 14, every: 0.02 }), 0.0025, 30, 3), SHAFT), WOOD, 0);
-  // the grip: wrapped in leather, bound above and below with gold, and a strap wound across the wrapping
-  const GRIP = [V(0.006, -0.72, 0.002), V(0.01, -0.55, -0.004), V(0.004, -0.4, 0)];
-  add(coil(roll(GRIP, 0.027, { around: 14, every: 0.02 }), GRIP), '#4a2f26', 1);
-  for (const y of [-0.73, -0.39]) {
-    add(new THREE.TorusGeometry(0.029, 0.006, 8, 22).rotateX(Math.PI / 2).translate(0.006, y, 0), GOLD, 2);
-    add(new THREE.TorusGeometry(0.0285, 0.0022, 6, 22).rotateX(Math.PI / 2).translate(0.006, y + (y < -0.5 ? 0.012 : -0.012), 0), GOLD, 2);
+  // 御剑诀：法杖换成仙剑。剑身菱形截面、云头剑格、缠绳剑柄、环首，剑穗挂在 charm 上随风摆动。
+  // (y 轴为剑的方向：剑尖在上；剑柄在 GRIP 处，与原法杖握点相同，剑光所在的 HEART 落在剑身上段)
+  const GOLD = '#d8ac4a', STEEL = '#dfe8f2';
+  { // 剑身 —— kind 5（精钢），coil = (横向 -1..1, 0, 沿剑长 m)
+    const y0 = -0.43, y1 = 0.39, N = 40, W = 0.019, Tk = 0.0042, pos = [], co = [];
+    const wAt = (u) => (u < 0.86 ? W * (1 - 0.12 * u) : W * 0.9 * Math.sqrt(Math.max(0, (1 - u) / 0.14)));
+    const ring = (u) => { const y = y0 + (y1 - y0) * u, w = wAt(u), t = Tk * Math.max(0.15, w / W); return [[w, y, 0, 1], [0, y, t, 0], [-w, y, 0, -1], [0, y, -t, 0]]; };
+    for (let i = 0; i < N; i++) {
+      const a = ring(i / N), b = ring((i + 1) / N);
+      for (let k = 0; k < 4; k++) {
+        const k2 = (k + 1) % 4, quad = [a[k], b[k], b[k2], a[k], b[k2], a[k2]];
+        for (const q of quad) { pos.push(q[0], q[1], q[2]); co.push(q[3], 0, q[1] - y0); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('coil', new THREE.Float32BufferAttribute(co, 3));
+    g.computeVertexNormals();
+    add(g, STEEL, 5);
   }
-  { // (the strap, and the knot it ends in, with two tails)
-    const strap = []; for (let i = 0; i <= 26; i++) { const u = i / 26, a = u * TAU * 2.5, y = -0.69 + u * 0.27; strap.push(V(0.008 + Math.cos(a) * 0.029, y, Math.sin(a) * 0.029)); }
-    add(roll(strap, 0.0035, { around: 5, every: 0.012 }), '#2f1d18', 3);
-    add(new THREE.SphereGeometry(0.0075, 8, 6).translate(0.036, -0.42, 0.006), '#2f1d18', 3);
-    add(roll([V(0.036, -0.42, 0.006), V(0.045, -0.45, 0.012), V(0.043, -0.5, 0.016)], (t) => 0.0032 - 0.0015 * t, { around: 5, every: 0.012 }), '#2f1d18', 3);
-    add(roll([V(0.036, -0.42, 0.006), V(0.05, -0.44, 0.0), V(0.052, -0.485, -0.004)], (t) => 0.0032 - 0.0015 * t, { around: 5, every: 0.012 }), '#2f1d18', 3);
+  // 剑格：中间一块，两翼向上卷起成云头，镶一粒玉
+  add(new THREE.BoxGeometry(0.075, 0.022, 0.026).translate(0, -0.442, 0), GOLD, 2);
+  for (const e of [-1, 1]) {
+    add(new THREE.TorusGeometry(0.016, 0.0055, 8, 16, Math.PI * 1.25).rotateZ(e > 0 ? -0.5 : Math.PI + 0.5).translate(e * 0.043, -0.436, 0), GOLD, 2);
+    add(new THREE.SphereGeometry(0.0065, 8, 6).translate(e * 0.056, -0.428, 0), GOLD, 2);
   }
-  // the head: the wood goes on up and curls over, like the head of a fern, and the crystal hangs in the curl
-  const HEAD = [V(0, -0.06, 0), V(0.005, -0.01, 0.002), V(0.03, 0.045, 0.004), V(0.066, 0.115, 0.006), V(0.078, 0.19, 0.004), V(0.056, 0.258, 0), V(0.008, 0.29, -0.004), V(-0.045, 0.272, -0.006), V(-0.074, 0.222, -0.004), V(-0.07, 0.165, 0), V(-0.045, 0.132, 0.004)];
-  add(coil(knead(roll(HEAD, (t) => 0.021 - 0.017 * t ** 0.8, { around: 12, every: 0.008 }), 0.0014, 45, 7), HEAD), WOOD, 0);
-  // and a shoot off it, that reaches for the crystal from below
-  const SHOOT = [V(0.014, 0.01, 0.004), V(-0.008, 0.05, 0.012), V(-0.022, 0.09, 0.01), V(-0.016, 0.122, 0.004)];
-  add(coil(roll(SHOOT, (t) => 0.0095 - 0.007 * t, { around: 8, every: 0.008 }), SHOOT), WOOD, 0);
-  // a collar of gold under the head, either side of the runes; and a ferrule where the curl ends
-  for (const [y, r, w] of [[-0.148, 0.0235, 0.0045], [-0.137, 0.0228, 0.002], [-0.083, 0.0232, 0.002], [-0.072, 0.024, 0.0045]]) add(new THREE.TorusGeometry(r, w, 8, 22).rotateX(Math.PI / 2).translate(0, y, 0), GOLD, 2);
-  add(new THREE.TorusGeometry(0.0062, 0.0022, 6, 14).rotateY(Math.PI / 2).rotateZ(-0.9).translate(-0.05, 0.137, 0.003), GOLD, 2);
-  // a vine has grown up it, round the shaft and on round the curl, and keeps a few leaves
-  {
-    const vine = [], at = (u) => { const a = u * TAU * 3.2 + 1; return V(Math.cos(a) * 0.025 - 0.004 * (1 - u), -0.36 + u * 0.3, Math.sin(a) * 0.025); };
-    for (let i = 0; i <= 30; i++) vine.push(at(i / 30));
-    vine.push(V(0.012, -0.02, 0.022), V(0.03, 0.04, 0.022), V(0.058, 0.1, 0.02), V(0.082, 0.16, 0.014), V(0.07, 0.235, -0.014), V(0.03, 0.283, -0.018), V(-0.02, 0.292, 0.008));
-    add(roll(vine, (t) => 0.0042 - 0.003 * t, { around: 6, every: 0.008 }), '#55391f', 3);
-    const leaf = (p, yaw, tilt, s) => add(new THREE.OctahedronGeometry(1, 1).scale(0.0075 * s, 0.0016 * s, 0.015 * s).translate(0, 0, 0.013 * s).rotateX(tilt).rotateY(yaw).translate(p.x, p.y, p.z), ['#6aa838', '#86bd3e', '#4f9436'][Math.round(s * 7) % 3], 4);
-    leaf(at(0.22), 0.4, -0.5, 1.1); leaf(at(0.5), 2.6, -0.3, 0.9); leaf(at(0.78), 4.4, -0.6, 1.2); leaf(at(0.93), 1.2, -0.2, 0.8);
-    leaf(V(0.03, 0.04, 0.022), 0.9, -0.7, 1.0); leaf(V(0.082, 0.16, 0.014), 1.5, 0.3, 1.2); leaf(V(0.07, 0.235, -0.014), 2.4, 0.5, 0.9); leaf(V(-0.02, 0.292, 0.008), -1.2, 0.6, 1.0);
-  }
+  add(new THREE.SphereGeometry(0.0085, 10, 8).scale(1, 1, 0.6).translate(0, -0.442, 0.012), '#5fd0a0', 2);
+  add(new THREE.SphereGeometry(0.0085, 10, 8).scale(1, 1, 0.6).translate(0, -0.442, -0.012), '#5fd0a0', 2);
+  // 剑柄：缠绳
+  const GRIP0 = [V(0, -0.455, 0), V(0, -0.56, 0), V(0, -0.65, 0)];
+  add(coil(roll(GRIP0, (t) => 0.0125 + 0.0012 * Math.sin(t * Math.PI), { around: 12, every: 0.01 }), GRIP0), '#1f2a3d', 1);
+  // 剑首：一圈金环
+  add(new THREE.TorusGeometry(0.016, 0.0045, 8, 20).translate(0, -0.672, 0), GOLD, 2);
+  add(new THREE.CylinderGeometry(0.014, 0.012, 0.012, 12).translate(0, -0.652, 0), GOLD, 2);
   const woodMaterial = new THREE.ShaderMaterial({
     uniforms: own,
     vertexShader: /* glsl */ `
@@ -133,6 +130,16 @@ function build({ air, atlas }) {
           float a = atan(vRest.z, vRest.x);
           alb *= 0.72 + 0.4 * smoothstep(-0.3, 0.5, sin(a * 18.0));
           spec = 1.0;
+        } else if (vKind > 4.5) {
+          // 精钢剑身：冷白微蓝，中脊一线剑光随施法颜色流动，越近剑尖越亮
+          float across = abs(vCoil.x), u = vCoil.z;
+          alb = vTint * (0.78 + 0.22 * smoothstep(0.0, 1.0, across));
+          spec = 1.1;
+          float ridge = 1.0 - smoothstep(0.0, 0.16, across);
+          float flow = pow(0.5 + 0.5 * sin(u * 24.0 - uNow * 5.0), 6.0);
+          lit = uGlow * uPower * (ridge * (0.15 + 0.6 * flow) * (0.3 + 0.7 * smoothstep(0.1, 0.8, u)) + 0.02);
+          // 刃口一线高光
+          lit += vec3(1.0) * smoothstep(0.86, 1.0, across) * 0.25 * uShade;
         } else if (vKind > 3.5) {
           // a leaf: lighter where it is turned to the sky
           alb *= 0.85 + 0.3 * smoothstep(0.0, 1.0, N.y * 0.5 + 0.5);
@@ -152,8 +159,8 @@ function build({ air, atlas }) {
   const wood = new THREE.Mesh(mergeGeometries(parts), woodMaterial);
   rig.add(wood);
 
-  // --- the runes cut round it, under the head ---
-  {
+  // --- the runes cut round it, under the head ---（仙剑上不刻西式符文）
+  if (false) {
     const pos = [], uv = [], index = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU, glyph = (i * 5 + 3) % 32, u0 = (glyph % 8) / 8, v0 = 1 - (Math.floor(glyph / 8) + 1) / 4, r = 0.0265, hw = 0.01, hh = 0.015, p = pos.length / 3;
@@ -205,22 +212,22 @@ function build({ air, atlas }) {
   const chips = [0, 1, 2].map((i) => { const m = new THREE.Mesh(shard([[0, -0.012], [0.0042, -0.003], [0.0036, 0.006], [0, 0.014]]), chipMaterial); rig.add(m); return { m, r: 0.034 + 0.006 * i, sp: 0.5 + 0.17 * i, ph: i * 2.1, y: (i - 1) * 0.03 }; });
   // and a charm hangs from the curl by a cord: a bead of gold and a drop of the same crystal. It hangs as the world has down, and swings.
   const charm = new THREE.Group();
-  charm.position.set(0.079, 0.176, 0.01);
+  charm.position.set(0, -0.688, 0); // 剑穗挂在剑首环下
   rig.add(charm);
   {
     const bits = [], put = (g, colour, kind) => { const n = g.attributes.position.count, c = new THREE.Color(colour), tint = new Float32Array(n * 3), k = new Float32Array(n).fill(kind), co = new Float32Array(n * 3); for (let i = 0; i < n; i++) { tint.set([c.r, c.g, c.b], i * 3); co[i * 3] = 1; } g.setAttribute('tint', new THREE.BufferAttribute(tint, 3)); g.setAttribute('kind', new THREE.BufferAttribute(k, 1)); g.setAttribute('coil', new THREE.BufferAttribute(co, 3)); g.deleteAttribute('uv'); bits.push(g.index ? g.toNonIndexed() : g); };
-    put(new THREE.CylinderGeometry(0.0009, 0.0009, 0.05, 5).translate(0, -0.025, 0), '#2f1d18', 3);
-    put(new THREE.SphereGeometry(0.0042, 8, 6).translate(0, -0.052, 0), '#d2a23c', 2);
-    put(new THREE.TorusGeometry(0.004, 0.0012, 5, 12).translate(0, -0.002, 0), '#d2a23c', 2);
+    put(new THREE.CylinderGeometry(0.0012, 0.0012, 0.03, 5).translate(0, -0.015, 0), '#b81e1e', 3);
+    put(new THREE.SphereGeometry(0.0075, 10, 8).translate(0, -0.034, 0), '#4fb88c', 2); // 玉珠
+    put(new THREE.CylinderGeometry(0.006, 0.004, 0.012, 10).translate(0, -0.046, 0), '#c8a040', 2);
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; put(new THREE.CylinderGeometry(0.0016, 0.001, 0.085, 4).rotateZ(Math.cos(a) * 0.1).rotateX(Math.sin(a) * 0.1).translate(Math.cos(a) * 0.004, -0.095, Math.sin(a) * 0.004), k % 3 ? '#c4231d' : '#9e1712', 3); }
     const hung = new THREE.Mesh(mergeGeometries(bits), woodMaterial);
     hung.frustumCulled = false;
     charm.add(hung);
-    const drop = new THREE.Mesh(shard([[0, -0.016], [0.0052, -0.006], [0.0045, 0.006], [0, 0.011]]), chipMaterial);
-    drop.position.y = -0.068; drop.frustumCulled = false;
-    charm.add(drop);
   }
   gem.position.copy(HEART);
   rig.add(gem);
+  // (仙剑没有悬浮的水晶：只留剑身上的光晕)
+  gem.visible = false; for (const c of chips) c.m.visible = false;
   // its glow in the air round it, and the motes that keep to it
   const soft = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...own, uSize: { value: 1 } },
@@ -266,9 +273,10 @@ export function createStaff({ air, atlas }) {
   for (const o of [halo, gem, wood, ring, ...motes.map((x) => x.m), ...chips.map((x) => x.m)]) o.frustumCulled = false;
   const want = new THREE.Color('#58d8ff'), cast = { power: 1, circle: 0, kick: 0 }, swing = new THREE.Vector2(), hang = new THREE.Quaternion(), sway = new THREE.Quaternion(), tilt = new THREE.Euler();
 
-  const REST = V(0.25, -0.17, -0.6), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
+  const handOff = new THREE.Vector2();
+  const REST = V(0.3, 0.02, -0.82), lag = new THREE.Vector2(), sunV = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
-    scene, camera,
+    scene, camera, hand: null,
     /** The spell in the staff: its colour, how strongly it is held, how far gathered (0 to 1), and the kick of one thrown. */
     cast(colour, power, circle, kick, dt, sides = 3) {
       ring.material.uniforms.uSides.value = sides;
@@ -297,6 +305,9 @@ export function createStaff({ air, atlas }) {
       // (a spell thrown kicks it back; one being gathered lifts it a little)
       const kx = cast.kick, lift = cast.circle * 0.03;
       rig.position.set(REST.x + lag.x * 0.25 + Math.cos(walker.stride * 1.7) * 0.012 * s, REST.y + lag.y * 0.2 + Math.sin(walker.stride * 3.4) * 0.011 * s + Math.sin(t * 1.1) * 0.003 - 0.05 * walker.landed - 0.02 * (walker.grounded ? 0 : 1) + lift, REST.z + kx * 0.07);
+      // 御剑诀：仙剑悬浮，随手势移动（hand: 0..1 屏幕位置）并轻轻起伏
+      if (this.hand) { const hx = Math.max(0, Math.min(1, this.hand.x)) - 0.5, hy = Math.max(0, Math.min(1, this.hand.y)) - 0.5; handOff.x += (hx * 0.34 - handOff.x) * Math.min(1, dt * 30); handOff.y += (-hy * 0.2 - handOff.y) * Math.min(1, dt * 30); } else { handOff.x *= 1 - Math.min(1, dt * 4); handOff.y *= 1 - Math.min(1, dt * 4); }
+      rig.position.x += handOff.x; rig.position.y += handOff.y + Math.sin(t * 1.7) * 0.008;
       rig.rotation.set(-0.36 + lag.y * 0.5 + Math.sin(t * 0.9) * 0.008 + kx * 0.3 - cast.circle * 0.12, -0.3 + lag.x * 0.6, 0.4 + lag.x * 0.4 + Math.cos(walker.stride * 1.7) * 0.02 * s);
       gem.rotation.y = t * 0.7; gem.position.y = HEART.y + Math.sin(t * 1.4) * 0.006;
       for (const o of chips) { const a = t * o.sp + o.ph; o.m.position.set(HEART.x + Math.cos(a) * o.r, gem.position.y + o.y + Math.sin(a * 1.7) * 0.008, Math.sin(a) * o.r); o.m.rotation.set(a * 1.3, a * 0.9, 0.4); }

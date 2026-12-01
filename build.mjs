@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, 'dist');
+// 御剑诀：MediaPipe 手部模型的 wasm 运行时拷到 public/，运行时不依赖外部 CDN
+{
+  const src = path.join(here, 'node_modules/@mediapipe/tasks-vision/wasm'), dst = path.join(here, 'public/mediapipe/wasm');
+  fs.mkdirSync(dst, { recursive: true });
+  for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) fs.copyFileSync(path.join(src, f), path.join(dst, f));
+}
 execSync(`node "${path.join(here, 'node_modules/vite/bin/vite.js')}" build --config vite.config.mjs`, { cwd: here, stdio: 'inherit' });
 
 const put = (from, to) => fs.cpSync(path.join(here, from), path.join(dist, to), { recursive: true });

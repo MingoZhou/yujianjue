@@ -44,6 +44,8 @@ import { createMusic, createHymn, createAnthem, createDirge } from './music.js';
 import { glyph, kindOf, padNow, KINDS } from './pads.js';
 import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
+import { HandTracker } from './hand/tracker.js';
+import { HandControl } from './hand/handControl.js';
 
 const q = new URLSearchParams(location.search);
 // (how much of the meadow this machine is given: quality.js)
@@ -128,6 +130,27 @@ say('Taking up the staff');
 await turn();
 const walker = new Walker(world);
 const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas });
+// ---- 御剑诀：手势御剑（G 键或小窗按钮开关；左下角小窗显示摄像头、关键点与标定框） ----
+const camBox = document.getElementById('cam'), camStat = document.getElementById('cam-stat'), camTip = document.getElementById('cam-tip'), camProg = document.getElementById('cam-prog');
+const tracker = new HandTracker(document.getElementById('cam-video'));
+const hand = new HandControl(document.getElementById('cam-overlay'));
+let handOn = false, tipT = 0;
+const camSay = (text, ms = 4000) => { if (!camTip) return; camTip.textContent = text; camTip.hidden = !text; clearTimeout(tipT); if (text && ms) tipT = setTimeout(() => { camTip.hidden = true; }, ms); };
+const calibrate = () => { hand.startCalibration(4500); camSay('标定中：伸出食指，在舒适范围内画一个大圈（4 秒）', 0); };
+hand.onCalibrated = (ok) => camSay(ok ? '标定完成：移动手来转动视线 · 捏合施法，捏住拖动再松开斩出剑气 · 结剑指换下一式' : '画的范围太小，先用默认范围（可点小窗“重新标定”）', 6000);
+tracker.onResult = (res, now) => { hand.handle(res, now); if (camStat) camStat.textContent = `${tracker.delegate} · ${tracker.fps.toFixed(0)} 帧/秒 · 推理 ${tracker.inferMs.toFixed(1)} 毫秒`; };
+async function setHand(on) {
+  if (on === handOn) return;
+  if (on) {
+    if (camBox) camBox.hidden = false;
+    if (camStat) camStat.textContent = '请求摄像头…';
+    try { await tracker.start(); handOn = true; calibrate(); }
+    catch (err) { console.warn('手势不可用', err); if (camBox) camBox.hidden = true; camSay(err?.name === 'NotAllowedError' ? '没有拿到摄像头权限：请在浏览器里允许使用摄像头' : '无法开启摄像头：' + (err?.message ?? err), 6000); }
+  } else { tracker.stop(); handOn = false; hand.visible = false; if (camBox) camBox.hidden = true; if (staff) staff.hand = null; }
+}
+document.getElementById('cam-calib')?.addEventListener('click', (e) => { e.stopPropagation(); calibrate(); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat) setHand(!handOn); });
+setInterval(() => { if (camProg) camProg.style.width = `${(hand.calibrationProgress * 100).toFixed(1)}%`; }, 50);
 if (staff) { staff.resize(innerWidth / innerHeight); fitting.push(() => staff.resize(innerWidth / innerHeight)); }
 // Wizards: the figure every player is seen as. One is your own, seen only when the view is from behind him (V);
 // the other stands for another player, and for now goes through what a player does by himself, a few paces along the way.
@@ -396,6 +419,8 @@ function tick(dt) {
   if (Math.abs(camera.fov - fovNow) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
+  // 御剑诀：手势输入并入键鼠输入（视角增量、捏合施法、剑指换式）
+  if (handOn) { const h = hand.take(dt); inp.look.x += h.look.x; inp.look.y += h.look.y; if (h.visible) { if (!inp.cast) inp.cast = h.cast; if (h.spell && !inp.spell) inp.spell = h.spell; } if (staff) staff.hand = h.visible ? hand.cursor : null; }
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; inp.book = inp.bookHit = false; }
   if (inp.view && me) third = !third;
   duel?.shape(inp);

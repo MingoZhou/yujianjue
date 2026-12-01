@@ -14,3 +14,6 @@ public/people/
 
 # online play on this PC (tools/rig.mjs): a copy of dist/ for the game host
 .rig/
+
+# 御剑诀：构建时从 node_modules 拷来的 MediaPipe wasm
+public/mediapipe/
