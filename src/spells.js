@@ -40,7 +40,7 @@ export const SPELLS = [
   { key: 'cleave', name: '一剑破光阴', colour: '#fff1c9', pour: false, sides: 2, says: '在眼前划一道线，线过之处一分为二，连山也一样。', cast: { keys: '点一下定住时间，拖出那道线，松开就斩', pad: '按一下定住时间，按住扫出那道线，松开就斩' } },
   { key: 'gather', name: '移山诀', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: '一颗暗珠升到日前，山野随它而起：石头、树木、大地。然后落下。', cast: '面向太阳按住；松开砸下' },
   { key: 'zenith', name: '大日诀', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: '剑上凝出一轮小太阳，把你带上高空，再朝你看的地方掷出。', cast: '按住升空；看向目标；松开掷出' },
-  { key: 'doom', name: '寂灭诀', art: 12, colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '一句话，说得像没什么。然后天上开出一个洞，吞掉一切：山野、对手，还有你。', cast: '按一次。无法收回' },
+  { key: 'doom', name: '寂灭诀', art: 12, colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '一声钟响，低得像没什么。然后天上开出一个洞，吞掉一切：山野、对手，还有你。', cast: '按一次。无法收回' },
   { key: 'colossus', name: '法天象地', art: 13, colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: '一尊光写成的巨人在你身后站起，朝你面向的地方一剑劈下。', cast: '按住召出，松开劈下' },
 ].filter((s) => (s.key !== 'colossus' || COLOSSUS) && s.key !== 'zenith'); // 御剑诀：撤下大日诀
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
